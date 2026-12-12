@@ -1,0 +1,1 @@
+../../modules/off-switch-native/ios/NightShared.swift

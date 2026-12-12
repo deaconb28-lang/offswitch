@@ -1,0 +1,39 @@
+# Engineering log
+
+## Starting point
+The repository was empty (no commits, no code). None of the files named in the brief existed, so OffSwitch was built from scratch on the current stable Expo SDK (58). No Mac, iOS simulator or iPhone was reachable from the build environment; everything below marked *verified* was executed here, and everything else is listed in `RELEASE.md`.
+
+## Architecture decisions
+- **Pure domain layer** (`src/domain`): scheduling (nights belong to the evening they start; after-midnight bedtimes handled), weekly DeviceActivity intervals, reminder triggers, the session state machine, Night Lock derivation, history/streaks, entitlement and onboarding. No React, no I/O.
+- **Discriminated unions** for Night Lock (`unavailable | unauthorized | unconfigured | failed | off | scheduled | activating | active | overridden`), sessions (`idle | preparing | running | paused | completing | completed | interrupted`), entitlement and purchase results.
+- **Authorities**: native Screen Time status is the only truth for restrictions and is never persisted in JS; StoreKit is the only truth for entitlement; recorded sleep comes only from HealthKit and is never estimated.
+- **One session clock**: `startedAt/pausedMs/pausedAt` drive both the UI-thread ring (pure `orbLevel` worklet in a frame callback) and the 200 ms JS ticker for text. Pausing/backgrounding cannot desynchronize them.
+- **Native safety**: `NightShared.swift` is the single source for app and extensions (symlinked into each target). Schedule registration fails open (all shields cleared, error surfaced). Manual activation fails closed (nothing shielded if its release can't be scheduled). Every shield has a registered end. "End tonight" always works. Breaks re-lock via a DeviceActivity warning callback so they work with the app closed. `reconcile()` on launch/foreground repairs missed callbacks and revoked permission.
+- **No backend, no Redux, no auth.** Local AsyncStorage with a validating parser; unreadable data is preserved and the user is told.
+- Original assets only: soundscapes are synthesized deterministically (`scripts/synthesize-sounds.mjs`), artwork is procedural Skia, icon is rendered from the OffSwitch mark (`scripts/render-icons.mjs`).
+
+## Design iterations
+1. Editorial serif on near-black (rejected by the owner as generic).
+2. Owner-provided midnight-navy/amber mockups: dunes backdrop, glowing ring, gradient glow buttons, glass cards, capsule pickers.
+3. Current: structure modeled on shipped apps from Mobbin. Tabs follow Jomo (hero metric + status chip, 3-stat card with chart, rule cards with chips, floating action over a pill tab bar, template carousel, "most used" bars → per-night bars). Onboarding follows Life Reset's question flow. OffSwitch keeps its own name, colors, art and copy.
+
+Copy was kept honest where mockups over-promised: no heartbeat sensing (haptics are real), no app logos (Screen Time hides app identity), no "irreversible lock", savings % computed from real StoreKit prices.
+
+## Defects found by executed QA and fixed
+- Per-step breathing countdown froze within a step (cue state only updated on step change).
+- Accessible prop leaking to DOM; nested buttons in the Night Lock card (a11y defect).
+- Skia web canvas crashed on array styles.
+- Dial hour labels collided with the center text on small dials; serif "11" read as "ll".
+- Onboarding "unavailable" state after relaunch confirmed correct (no native module in browser).
+- `aps-environment` entitlement removed (local notifications only).
+- Overlapping HealthKit samples from two sources would double-count sleep → interval union.
+
+## Verification actually executed
+- `npm install` reproducible from `package-lock.json`; versions resolved by `expo install` against SDK 58's bundled map.
+- `tsc --noEmit` strict: clean.
+- Jest: 86 tests passing (scheduling incl. both 2026 DST transitions, session machine, Night Lock derivation, history/streaks/sleep union, onboarding, entitlement, Tonight view model, persistence/reducer, cross-language native contracts).
+- `expo prebuild -p ios --no-install`: succeeds; generates the app target with Family Controls, HealthKit and App Group entitlements, plus three app-extension targets with their own Family Controls + App Group entitlements.
+- Browser QA (Chromium via Playwright, iPhone 15 Pro and SE sizes): every tab, session (prepare/inhale/exhale/body scan), soundscape, paywall, settings, routine editor, help, all Night Lock states, and a full onboarding journey by real taps including relaunch persistence. Screens in `docs/qa/`.
+
+## Not verified here (needs macOS / device)
+Swift compilation, CocoaPods install, simulator launch, Screen Time blocking and automatic release on a device, StoreKit sandbox purchases, HealthKit reads, haptics, audio interruptions and brightness restore. See `RELEASE.md`.

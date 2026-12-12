@@ -1,0 +1,62 @@
+{
+  "identifier" : "8F0C7B1E-3D2A-4E5B-9C61-0FF5A1C2B3D4",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_applicationInternalID" : "",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21512340",
+      "localizations" : [],
+      "name" : "OffSwitch Plus",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "39.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6740000001",
+          "introductoryOffer" : {
+            "internalID" : "6740000011",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            { "description" : "Every reset, soundscape and your full history.", "displayName" : "Yearly", "locale" : "en_US" }
+          ],
+          "productID" : "app.offswitch.premium.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "OffSwitch Plus Yearly",
+          "subscriptionGroupID" : "21512340",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "6.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6740000002",
+          "localizations" : [
+            { "description" : "Every reset, soundscape and your full history.", "displayName" : "Monthly", "locale" : "en_US" }
+          ],
+          "productID" : "app.offswitch.premium.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "OffSwitch Plus Monthly",
+          "subscriptionGroupID" : "21512340",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 4, "minor" : 0 }
+}
