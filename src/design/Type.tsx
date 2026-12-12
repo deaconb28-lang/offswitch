@@ -1,5 +1,5 @@
-import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
-import { color } from './tokens';
+import { StyleSheet, Text, View, type TextProps, type TextStyle } from 'react-native';
+import { color, font } from './tokens';
 
 type Props = TextProps & { tone?: 'default' | 'dim' | 'faint' | 'amber' | 'danger'; align?: TextStyle['textAlign'] };
 
@@ -12,21 +12,36 @@ function make(base: TextStyle, maxScale: number, role?: TextProps['accessibility
 }
 
 const s = StyleSheet.create({
-  display: { fontSize: 36, lineHeight: 42, fontWeight: '600', letterSpacing: -0.8 },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '600', letterSpacing: -0.5 },
-  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
-  body: { fontSize: 16, lineHeight: 23 },
+  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: -0.4 },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.3 },
+  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  body: { fontSize: 16, lineHeight: 22 },
   caption: { fontSize: 13, lineHeight: 18 },
-  eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase' },
-  numeral: { fontSize: 28, lineHeight: 32, fontWeight: '500', fontVariant: ['tabular-nums'], letterSpacing: -0.6 },
+  label: { fontFamily: font.mono, fontSize: 12, lineHeight: 16, letterSpacing: 1.2, textTransform: 'uppercase' },
+  clock: { fontFamily: font.mono, fontSize: 64, lineHeight: 72, letterSpacing: -3 },
+  mono: { fontFamily: font.mono, fontSize: 15, lineHeight: 20, letterSpacing: -0.2 },
 });
 
-export const Display = make(s.display, 1.3, 'header');
+export const LargeTitle = make(s.largeTitle, 1.3, 'header');
 export const Title = make(s.title, 1.4, 'header');
 export const Heading = make(s.heading, 1.8);
 export const Body = make(s.body, 2);
 export const Caption = make(s.caption, 2);
-export const Eyebrow = make(s.eyebrow, 1.6);
-export const Numeral = make(s.numeral, 1.5);
-/** Inline accent inside a heading: the warm glow color, same weight. */
-export const Accent = ({ children }: { children: React.ReactNode }) => <Text style={{ color: color.amber }}>{children}</Text>;
+/** Monospaced uppercase label: dates, nights, section names. */
+export const Label = make(s.label, 1.6);
+const ClockFace = make(s.clock, 1.2);
+
+/** The alarm-clock face for the one time that matters on a screen. The colon is pulled in so 11:00 reads as one figure. */
+export function Clock({ children, style, ...rest }: Props & { children: string }) {
+  const [h, m] = children.split(':');
+  if (m === undefined) return <ClockFace style={style} {...rest}>{children}</ClockFace>;
+  return (
+    <View accessible accessibilityLabel={rest.accessibilityLabel ?? children} style={[{ flexDirection: 'row', alignItems: 'baseline' }, style as object]}>
+      <ClockFace {...rest}>{h}</ClockFace>
+      <ClockFace {...rest} style={{ marginHorizontal: -10 }}>:</ClockFace>
+      <ClockFace {...rest}>{m}</ClockFace>
+    </View>
+  );
+}
+/** Inline monospaced figures: times, durations, counts. */
+export const Mono = make(s.mono, 1.8);

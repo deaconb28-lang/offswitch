@@ -49,9 +49,9 @@ export const SCENARIOS = {
     state: null,
     steps: [
       async (page, snap) => {
-        const next = () => page.getByTestId('onboarding-primary').click();
+        const next = () => page.getByTestId('onboarding-continue').click();
         const pause = () => page.waitForTimeout(700);
-        await snap('01-welcome'); await next(); await pause();
+        await snap('01-welcome'); await page.getByTestId('onboarding-primary').click(); await page.waitForTimeout(1200);
         await snap('02-goals-empty');
         await page.getByText('Stop scrolling in bed').click(); await page.getByText('Fall asleep sooner').click(); await pause();
         await snap('03-goals'); await next(); await pause();

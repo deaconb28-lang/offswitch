@@ -1,3 +1,4 @@
+import { DMMono_400Regular, DMMono_500Medium, useFonts } from '@expo-google-fonts/dm-mono';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -17,7 +18,8 @@ void SplashScreen.preventAutoHideAsync();
 
 function WhenReady({ children }: { children: ReactNode }) {
   const { ready } = useApp();
-  const show = ready;
+  const [fonts, fontError] = useFonts({ DMMono_400Regular, DMMono_500Medium });
+  const show = ready && (fonts || !!fontError);
   useEffect(() => {
     if (show) void SplashScreen.hideAsync();
   }, [show]);
@@ -34,7 +36,7 @@ export default function RootLayout() {
               <RemindersProvider>
               <StatusBar style="light" />
               <WhenReady>
-                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg }, animation: 'fade' }}>
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
                   <Stack.Screen name="(tabs)" />
                   <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
                   <Stack.Screen name="session/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />

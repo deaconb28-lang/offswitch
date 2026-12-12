@@ -1,39 +1,23 @@
+/** An unlit bedroom: warm black, plaster white, and one amber neon locator light. */
 export const color = {
-  bgTop: '#1D2539',
-  bg: '#111728',
-  bgDeep: '#0A0E19',
-  dune: '#18203A',
-  surface: 'rgba(34, 43, 66, 0.72)',
-  surfaceSolid: '#1C2438',
-  raised: 'rgba(52, 62, 90, 0.85)',
-  hairline: 'rgba(255, 214, 170, 0.08)',
-  hairlineStrong: 'rgba(255, 214, 170, 0.16)',
-  glowBorder: 'rgba(246, 168, 82, 0.55)',
-  text: '#F8EBDC',
-  textDim: '#BCAE9F',
-  textFaint: '#7F786E',
-  amber: '#F6A852',
-  amberLight: '#FFC889',
-  amberDeep: '#E07B36',
-  amberInk: '#2B1606',
-  amberWash: 'rgba(246, 168, 82, 0.14)',
-  danger: '#F28C72',
-  /** Recorded sleep from Apple Health: deliberately cool so it never reads as shielded time. */
-  sleep: '#8FB7D2',
+  bg: '#121110',
+  surface: '#1C1A17',
+  raised: '#272420',
+  hairline: 'rgba(237, 230, 218, 0.10)',
+  hairlineStrong: 'rgba(237, 230, 218, 0.18)',
+  text: '#EDE6DA',
+  textDim: '#B4AC9F',
+  textFaint: '#8A8378',
+  amber: '#FFAE42',
+  amberInk: '#1A1208',
+  amberWash: 'rgba(255, 174, 66, 0.10)',
+  plate: '#E6DECF',
+  plateShade: '#CFC5B2',
+  danger: '#E8826B',
+  sleep: '#8FB2C9',
 } as const;
 
-export const gradient = {
-  button: [color.amberLight, color.amber, color.amberDeep] as const,
-  backdrop: [color.bgTop, color.bg, color.bgDeep] as const,
-};
-
-export const glow = (radius = 18, opacity = 0.5) => ({
-  shadowColor: color.amber,
-  shadowOpacity: opacity,
-  shadowRadius: radius,
-  shadowOffset: { width: 0, height: 4 },
-});
-
+export const font = { mono: 'DMMono_400Regular', monoMedium: 'DMMono_500Medium' } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
-export const radius = { sm: 12, md: 18, lg: 24, pill: 999 } as const;
-export const SCREEN_PADDING = 22;
+export const radius = { sm: 10, md: 14, lg: 20 } as const;
+export const SCREEN_PADDING = 20;

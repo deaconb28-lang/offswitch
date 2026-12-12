@@ -1,24 +1,24 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SLEEP_TIMER_MINUTES, type Soundscape } from '../../domain/sounds';
-import { IconButton } from '../../design/components';
-import { Icon } from '../../design/Icon';
-import { Backdrop } from '../../design/skia/Backdrop';
-import { Waveform } from '../../design/skia/Hills';
-import { color, glow, radius, SCREEN_PADDING, space } from '../../design/tokens';
-import { Body, Caption, Heading, Title } from '../../design/Type';
+import { Button, IconButton } from '../../design/components';
+import { color, radius, SCREEN_PADDING, space } from '../../design/tokens';
+import { Body, Caption, Clock, Label, Mono, Title } from '../../design/Type';
 import { describeError } from '../../services/native';
 import { startLoop, type Loop } from '../../services/audio';
 
 type Playback = { kind: 'stopped' } | { kind: 'starting' } | { kind: 'playing'; endsAt: number | null } | { kind: 'failed'; message: string };
 
 const FADE_OUT_MS = 30_000;
+const mmss = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 export function SoundScreen({ sound }: { sound: Soundscape }) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
   const [playback, setPlayback] = useState<Playback>({ kind: 'stopped' });
   const [timer, setTimer] = useState<number | null>(30);
   const [now, setNow] = useState(Date.now());
@@ -59,74 +59,46 @@ export function SoundScreen({ sound }: { sound: Soundscape }) {
     if (playback.kind === 'playing') setPlayback({ kind: 'playing', endsAt: m ? Date.now() + m * 60_000 : null });
   };
 
-  const remaining = playback.kind === 'playing' && playback.endsAt ? Math.max(0, Math.ceil((playback.endsAt - now) / 60_000)) : null;
-  const cardW = width - SCREEN_PADDING * 2;
   const playing = playback.kind === 'playing' || playback.kind === 'starting';
+  const left = playback.kind === 'playing' && playback.endsAt ? playback.endsAt - now : timer ? timer * 60_000 : null;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.xl }]}>
-      <Backdrop />
       <View style={styles.top}>
-        <View style={{ width: 40 }} />
-        <Heading>Audio Session</Heading>
         <IconButton icon="close" label="Close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/reset'))} />
       </View>
 
-      <View style={[styles.card, { height: Math.min(height * 0.34, 300) }]}>
-        <Waveform width={cardW - 2} height={Math.min(height * 0.34, 300) - 2} seed={sound.id.length} />
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <Label tone="faint">Sound for sleep</Label>
+        <Title style={{ marginTop: space.sm }}>{sound.title}</Title>
+        <Body tone="dim" style={{ marginTop: space.xs }}>{sound.detail}</Body>
+        <Clock style={{ marginTop: space.xxl }} accessibilityLabel={left ? `Stops in ${Math.ceil(left / 60_000)} minutes` : 'No timer'}>
+          {left !== null ? mmss(left) : '--:--'}
+        </Clock>
+        <Caption tone="faint">{left !== null ? 'Fades out, then stops. Keeps playing with the screen locked.' : 'Plays until you stop it.'}</Caption>
+
+        <View style={styles.timerRow} accessibilityRole="radiogroup" accessibilityLabel="Sleep timer">
+          {[...SLEEP_TIMER_MINUTES, null].map((m) => {
+            const on = timer === m;
+            return (
+              <Pressable key={String(m)} onPress={() => chooseTimer(m)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={m ? `Stop after ${m} minutes` : 'No timer'} style={[styles.timer, on && styles.timerOn]}>
+                <Mono style={{ fontSize: 14, color: on ? color.text : color.textDim }}>{m ? `${m}m` : 'off'}</Mono>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
-      <Title align="center" style={{ marginTop: space.xl }}>{sound.title}</Title>
-      <Body tone="dim" align="center" style={{ marginTop: space.xs }}>{sound.detail}</Body>
-
-      <View style={styles.controls}>
-        <Pressable
-          onPress={() => void (playing ? stop() : play())}
-          accessibilityRole="button"
-          accessibilityLabel={playing ? `Stop ${sound.title}` : `Play ${sound.title}`}
-          style={({ pressed }) => [styles.play, glow(22, 0.55), pressed && { opacity: 0.85 }]}
-        >
-          <Icon name={playing ? 'pause' : 'play'} size={30} color={color.amberInk} weight={2.4} />
-        </Pressable>
-      </View>
-
-      <View style={styles.timerRow} accessibilityRole="radiogroup" accessibilityLabel="Sleep timer">
-        {[...SLEEP_TIMER_MINUTES, null].map((m) => {
-          const on = timer === m;
-          return (
-            <Pressable
-              key={String(m)}
-              onPress={() => chooseTimer(m)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={m ? `Fade out after ${m} minutes` : 'Play until stopped'}
-              style={[styles.timer, on && styles.timerOn]}
-            >
-              <Caption style={{ color: on ? color.amber : color.textDim, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{m ? `${m}m` : 'Off'}</Caption>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Caption tone="faint" align="center" style={{ marginTop: space.md }}>
-        {playback.kind === 'failed'
-          ? `Couldn't play: ${playback.message}`
-          : remaining !== null
-            ? `Fading out in ${remaining} min · keeps playing with the screen locked`
-            : playing
-              ? 'Plays until you stop it, even with the screen locked'
-              : 'Fade-out timer'}
-      </Caption>
+      {playback.kind === 'failed' && <Caption tone="danger" style={{ marginBottom: space.md }}>Couldn't play the sound: {playback.message}</Caption>}
+      <Button label={playing ? 'Stop' : 'Play'} onPress={() => void (playing ? stop() : play())} busy={playback.kind === 'starting'} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.bgDeep, paddingHorizontal: SCREEN_PADDING },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  card: { marginTop: space.xl, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.surface, borderWidth: 1, borderColor: color.hairlineStrong },
-  controls: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 120 },
-  play: { width: 84, height: 84, borderRadius: 42, backgroundColor: color.amber, alignItems: 'center', justifyContent: 'center' },
-  timerRow: { flexDirection: 'row', gap: space.sm, alignSelf: 'center' },
-  timer: { width: 64, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: color.hairlineStrong, backgroundColor: 'rgba(28,36,56,0.6)' },
-  timerOn: { borderColor: color.amber, borderWidth: 1.5, backgroundColor: color.amberWash },
+  root: { flex: 1, backgroundColor: color.bg, paddingHorizontal: SCREEN_PADDING },
+  top: { flexDirection: 'row', justifyContent: 'flex-end' },
+  timerRow: { flexDirection: 'row', gap: space.sm, marginTop: space.xl },
+  timer: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: color.surface },
+  timerOn: { backgroundColor: color.raised, borderWidth: 1, borderColor: color.hairlineStrong },
 });

@@ -1,144 +1,136 @@
 import type { NightLock } from '../../domain/nightLock';
+import { programById } from '../../domain/programs';
 import type { Routine } from '../../domain/routine';
 import type { TonightPhase } from '../../domain/scheduling';
-import { programById } from '../../domain/programs';
-import { formatDuration, formatTime, spokenDuration, WEEKDAY_SHORT } from '../../domain/time';
+import { formatDuration, formatTime, spokenDuration } from '../../domain/time';
 
-export type TonightAction = 'beginWindDown' | 'breathe' | 'lockNow' | 'takeBreak' | 'endTonight' | 'seeWeek' | 'chooseNights';
+export type TonightAction =
+  | 'beginWindDown'
+  | 'breathe'
+  | 'lockNow'
+  | 'takeBreak'
+  | 'endTonight'
+  | 'seeWeek'
+  | 'chooseNights'
+  | 'allowScreenTime'
+  | 'chooseApps';
 
 export type TonightView = {
-  eyebrow: string;
-  lead: string;
-  emphasis: string;
+  label: string;
+  /** The single time that matters right now. */
+  clock: string;
+  line: string;
   spoken: string;
-  detail: string;
-  /** Text shown inside the ring. */
-  center: { label: string; value: string; caption: string };
-  /** Countdown geometry 0…1: evening approaching bedtime, then the night elapsing. */
-  ring: number;
-  primary: { action: TonightAction; label: string };
-  secondary: { action: TonightAction; label: string; subtle?: boolean }[];
-  dim: boolean;
+  switch: { off: boolean; action: TonightAction | null; caption: string };
+  primary: { action: TonightAction; label: string } | null;
+  secondary: { action: TonightAction; label: string }[];
 };
 
-const EVENING_SPAN_MIN = 6 * 60;
+const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const minutesBetween = (a: Date | number, b: Date | number) => (new Date(b).getTime() - new Date(a).getTime()) / 60_000;
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+
+/** What flipping the switch does when the phone is currently on. */
+function flipOn(lock: NightLock): { action: TonightAction | null; caption: string } {
+  switch (lock.kind) {
+    case 'scheduled':
+    case 'off':
+      return { action: 'lockNow', caption: 'Flip down to switch your phone off now' };
+    case 'unauthorized':
+      return lock.canAsk ? { action: 'allowScreenTime', caption: 'Allow Screen Time to use the switch' } : { action: null, caption: 'Screen Time access is off in Settings' };
+    case 'unconfigured':
+      return { action: 'chooseApps', caption: 'Choose which apps the switch turns off' };
+    case 'failed':
+      return { action: null, caption: 'Night Lock needs attention below' };
+    case 'unavailable':
+      return { action: null, caption: 'The switch needs Screen Time on iPhone' };
+    default:
+      return { action: null, caption: '' };
+  }
+}
 
 export function tonightView(now: Date, phase: TonightPhase, lock: NightLock, r: Routine): TonightView {
-  const reset = `Start ${programById(r.sessionId).minutes}-min reset`;
-  const eyebrow = `Tonight · ${WEEKDAY_SHORT[now.getDay()]} ${now.getDate()}`;
-  const locked = lock.kind === 'active' || lock.kind === 'activating';
-  const canLock = lock.kind === 'scheduled' || lock.kind === 'off';
-  const lockNow = canLock ? [{ action: 'lockNow' as const, label: 'Lock apps now' }] : [];
-  const nightEnd = phase.kind === 'night' || phase.kind === 'day' || phase.kind === 'windDown' ? phase.night.end : null;
-  const nightRing = phase.kind === 'night' ? clamp01(minutesBetween(phase.night.start, now) / minutesBetween(phase.night.start, phase.night.end)) : 1;
+  const program = programById(r.sessionId);
+  const windDown = { action: 'beginWindDown' as const, label: `Start wind-down · ${program.minutes} min` };
+  const weekday = WEEKDAY_LONG[now.getDay()];
 
   if (lock.kind === 'overridden') {
     const left = Math.max(1, Math.ceil(minutesBetween(now, lock.until)));
+    const back = formatTime(new Date(lock.until));
     return {
-      eyebrow,
-      lead: 'Back in',
-      emphasis: `${left} min`,
-      spoken: `Break. Night Lock resumes in ${spokenDuration(left)}.`,
-      detail: `Night Lock resumes by itself. ${lock.breaksLeft === 1 ? 'One break' : `${lock.breaksLeft} breaks`} left tonight.`,
-      center: { label: 'Break ends in', value: `${left} min`, caption: `Night Lock back at ${formatTime(new Date(lock.until))}` },
-      ring: nightRing,
+      label: `${weekday} night · break`,
+      clock: back,
+      line: `You're on a ${left}-minute break. Your phone switches back off at ${back}.`,
+      spoken: `Break. Night Lock switches back on in ${spokenDuration(left)}.`,
+      switch: { off: false, action: null, caption: `Switches back off at ${back}` },
       primary: { action: 'breathe', label: 'Breathe instead' },
       secondary: [],
-      dim: true,
     };
   }
 
-  if (locked) {
-    const until = lock.kind === 'active' && lock.until ? new Date(lock.until) : nightEnd;
-    const breaks = lock.kind === 'active' && lock.breaksLeft > 0;
+  if (lock.kind === 'active' || lock.kind === 'activating') {
+    const until = lock.kind === 'active' && lock.until ? new Date(lock.until) : phase.kind === 'night' ? phase.night.end : null;
+    const breaks = lock.kind === 'active' ? lock.breaksLeft : 0;
     return {
-      eyebrow,
-      lead: "Phone's off.",
-      emphasis: 'Rest now.',
+      label: 'Phone off until',
+      clock: until ? formatTime(until) : 'Morning',
+      line: 'Your apps are switched off for the night. They come back on their own.',
       spoken: `Night Lock is on${until ? ` until ${formatTime(until)}` : ''}.`,
-      detail: 'Your feeds are quiet. Nothing else needs you tonight.',
-      center: { label: 'Phone off until', value: until ? formatTime(until) : 'morning', caption: 'Night Lock is on' },
-      ring: nightRing,
+      switch: { off: true, action: 'endTonight', caption: 'Flip up to turn your phone back on tonight' },
       primary: { action: 'breathe', label: 'Breathe' },
-      secondary: [
-        ...(breaks ? [{ action: 'takeBreak' as const, label: `Five-minute break · ${lock.breaksLeft} left` }] : []),
-        { action: 'endTonight', label: 'End Night Lock for tonight', subtle: true },
-      ],
-      dim: true,
+      secondary: breaks > 0 ? [{ action: 'takeBreak', label: `Five-minute break · ${breaks} left` }] : [],
     };
   }
 
+  const flip = flipOn(lock);
   switch (phase.kind) {
     case 'off':
       return {
-        eyebrow,
-        lead: 'No nights',
-        emphasis: 'planned yet',
+        label: 'No nights planned',
+        clock: '--:--',
+        line: 'Choose which nights OffSwitch should switch your phone off.',
         spoken: 'No nights are planned.',
-        detail: 'Choose the nights you want OffSwitch to quiet your phone.',
-        center: { label: 'Night Lock', value: 'Off', caption: 'No nights planned' },
-        ring: 0,
+        switch: { off: false, ...flip },
         primary: { action: 'chooseNights', label: 'Choose nights' },
         secondary: [],
-        dim: false,
       };
-    case 'day': {
-      const mins = minutesBetween(now, phase.night.start);
-      return {
-        eyebrow,
-        lead: 'Lights out in',
-        emphasis: formatDuration(mins),
-        spoken: `Lights out in ${spokenDuration(mins)}.`,
-        detail: `Wind down from ${formatTime(phase.windDownAt)}. Your apps come back at ${formatTime(phase.night.end)}.`,
-        center: { label: 'Night Lock in', value: formatDuration(mins), caption: `Lights out ${formatTime(phase.night.start)}` },
-        ring: clamp01(1 - mins / EVENING_SPAN_MIN),
-        primary: { action: 'beginWindDown', label: reset },
-        secondary: lockNow,
-        dim: false,
-      };
-    }
+    case 'day':
     case 'windDown': {
       const mins = minutesBetween(now, phase.night.start);
+      const at = formatTime(phase.night.start);
       return {
-        eyebrow,
-        lead: 'Time to',
-        emphasis: 'wind down',
-        spoken: `Time to wind down. Night Lock begins in ${spokenDuration(mins)}.`,
-        detail: 'Put the phone down soon. A short reset makes it easier.',
-        center: { label: 'Wind down · Night Lock in', value: formatDuration(mins), caption: `Lights out ${formatTime(phase.night.start)}` },
-        ring: clamp01(1 - mins / EVENING_SPAN_MIN),
-        primary: { action: 'beginWindDown', label: reset },
-        secondary: lockNow,
-        dim: false,
+        label: `${weekday} night`,
+        clock: at,
+        line:
+          phase.kind === 'windDown'
+            ? `Time to wind down. Your phone switches off in ${formatDuration(mins)}.`
+            : `Your phone switches off in ${formatDuration(mins)}. Wind down from ${formatTime(phase.windDownAt)}.`,
+        spoken: `Your phone switches off at ${at}, in ${spokenDuration(mins)}.`,
+        switch: { off: false, ...flip },
+        primary: windDown,
+        secondary: [],
       };
     }
     case 'night':
       return {
-        eyebrow,
-        lead: "It's past",
-        emphasis: 'bedtime',
+        label: 'Past bedtime',
+        clock: formatTime(phase.night.end),
+        line: `Night Lock isn't on. Flip the switch to turn your phone off until ${formatTime(phase.night.end)}.`,
         spoken: 'It is past bedtime and Night Lock is not on.',
-        detail: `Night Lock isn't on. You can still quiet your apps until ${formatTime(phase.night.end)}.`,
-        center: { label: 'Past bedtime', value: formatTime(now), caption: 'Night Lock is off' },
-        ring: nightRing,
-        primary: canLock ? { action: 'lockNow', label: 'Lock apps now' } : { action: 'breathe', label: 'Breathe' },
-        secondary: canLock ? [{ action: 'breathe', label: 'Breathe first' }] : [],
-        dim: true,
+        switch: { off: false, ...flip },
+        primary: { action: 'breathe', label: 'Breathe' },
+        secondary: [],
       };
-    case 'morning':
+    case 'morning': {
+      const next = phase.next ? formatTime(phase.next.start) : null;
       return {
-        eyebrow: `Morning · ${WEEKDAY_SHORT[now.getDay()]} ${now.getDate()}`,
-        lead: 'Good',
-        emphasis: 'morning',
+        label: 'Good morning',
+        clock: next ?? formatTime(now),
+        line: next ? `Your phone is back on. Tonight it switches off at ${next}.` : 'Your phone is back on.',
         spoken: 'Good morning.',
-        detail: phase.next ? `Tonight, wind down from ${formatTime(new Date(phase.next.start.getTime() - r.windDownMinutes * 60_000))}.` : 'Here is how last night went.',
-        center: { label: 'Good morning', value: phase.next ? formatTime(phase.next.start) : formatTime(now), caption: phase.next ? 'Next Night Lock' : 'Rise and shine' },
-        ring: 1,
+        switch: { off: false, ...flip },
         primary: { action: 'seeWeek', label: 'See your week' },
         secondary: [],
-        dim: false,
       };
+    }
   }
 }

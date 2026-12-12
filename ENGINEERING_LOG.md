@@ -13,17 +13,19 @@ The repository was empty (no commits, no code). None of the files named in the b
 - Original assets only: soundscapes are synthesized deterministically (`scripts/synthesize-sounds.mjs`), artwork is procedural Skia, icon is rendered from the OffSwitch mark (`scripts/render-icons.mjs`).
 
 ## Design iterations
-1. Editorial serif on near-black (rejected by the owner as generic).
-2. Owner-provided midnight-navy/amber mockups: dunes backdrop, glowing ring, gradient glow buttons, glass cards, capsule pickers.
-3. Current: structure modeled on shipped apps from Mobbin. Tabs follow Jomo (hero metric + status chip, 3-stat card with chart, rule cards with chips, floating action over a pill tab bar, template carousel, "most used" bars → per-night bars). Onboarding follows Life Reset's question flow. OffSwitch keeps its own name, colors, art and copy.
+1. Editorial serif on near-black: rejected as generic.
+2. Owner's navy/amber mockups with glows, gradients and glass: rejected as AI-looking.
+3. Jomo/Life Reset structure dressed in the same glow layer: rejected for the same reason.
+4. Current, built with the frontend-design skill and checked with the design-critique skill. The signature is an illuminated wall rocker switch on a plaster plate: flipping it down switches the phone off; its amber locator light glows only when off, as real locator switches do. Times are set in DM Mono (alarm clock); everything else is the native iOS system font. Warm unlit-room black, plaster text, amber only for the locator light, tonight's times and selections. No gradients (except the switch's material shading), glows, chips, glass or background art. Native tab bar, grouped rows, flat buttons. All text passes WCAG AA (faintest token 4.63:1 on cards).
 
-Copy was kept honest where mockups over-promised: no heartbeat sensing (haptics are real), no app logos (Screen Time hides app identity), no "irreversible lock", savings % computed from real StoreKit prices.
+Copy stays honest: no heartbeat sensing (haptics are real), no app logos (Screen Time hides app identity), no irreversible lock (flipping the switch up always ends tonight), savings % computed from real StoreKit prices.
 
 ## Defects found by executed QA and fixed
 - Per-step breathing countdown froze within a step (cue state only updated on step change).
 - Accessible prop leaking to DOM; nested buttons in the Night Lock card (a11y defect).
 - Skia web canvas crashed on array styles.
-- Dial hour labels collided with the center text on small dials; serif "11" read as "ll".
+- Dial hour labels collided with the center text on small dials; monospace clock colon spacing.
+- Caption and label text failed WCAG AA (3.2:1); segmented control under the touch-target minimum.
 - Onboarding "unavailable" state after relaunch confirmed correct (no native module in browser).
 - `aps-environment` entitlement removed (local notifications only).
 - Overlapping HealthKit samples from two sources would double-count sleep → interval union.
