@@ -1,4 +1,5 @@
-import { DMMono_400Regular, DMMono_500Medium, useFonts } from '@expo-google-fonts/dm-mono';
+import { DMMono_400Regular, DMMono_500Medium } from '@expo-google-fonts/dm-mono';
+import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -18,7 +19,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function WhenReady({ children }: { children: ReactNode }) {
   const { ready } = useApp();
-  const [fonts, fontError] = useFonts({ DMMono_400Regular, DMMono_500Medium });
+  const [fonts, fontError] = useFonts({ DMMono_400Regular, DMMono_500Medium, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
   const show = ready && (fonts || !!fontError);
   useEffect(() => {
     if (show) void SplashScreen.hideAsync();

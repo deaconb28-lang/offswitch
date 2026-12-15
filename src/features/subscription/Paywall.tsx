@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { trialTimeline, yearlySaving, type Product } from '../../domain/entitlement';
-import { formatDate } from '../../domain/time';
-import { Button, Choice, Group, Notice, Row } from '../../design/components';
-import { Icon } from '../../design/Icon';
-import { color, space } from '../../design/tokens';
+import { formatClock, formatDate } from '../../domain/time';
+import { Button, Choice, Notice } from '../../design/components';
+import { Icon, type IconName } from '../../design/Icon';
+import { color, font, radius, space } from '../../design/tokens';
 import { Body, Caption, Label, Title } from '../../design/Type';
 import { PRIVACY_URL, TERMS_URL } from '../../config';
 import { usePurchases } from '../../state/purchases';
 
 type Buy = { kind: 'idle' } | { kind: 'buying' } | { kind: 'pending' } | { kind: 'failed'; message: string } | { kind: 'restoring' } | { kind: 'restoreEmpty' };
 
-const INCLUDED = ['Box Breath, Long Release and the Body Scan', 'Low Tide, Embers and Night Air, with a sleep timer', '30 days of nights instead of 7'];
+const BENEFITS: { icon: IconName; title: string; detail: string }[] = [
+  { icon: 'breath', title: 'Every wind-down', detail: 'Box Breath, Long Release and the guided Body Scan.' },
+  { icon: 'sound', title: 'Sounds to fall asleep to', detail: 'Low Tide, Embers and Night Air, with a sleep timer.' },
+  { icon: 'chart', title: 'See every night', detail: '30 days of nights, not just the last 7.' },
+];
 
-export function Paywall({ onDone, dismissLabel }: { onDone: () => void; dismissLabel?: string }) {
+export type PaywallPersonal = { scrollMinutes: number | null; bedtime: number };
+
+export function Paywall({ onDone, dismissLabel, personal }: { onDone: () => void; dismissLabel?: string; personal?: PaywallPersonal }) {
   const { products, productsError, purchase, restore, premium, reload } = usePurchases();
   const [selected, setSelected] = useState<string | null>(null);
   const [buy, setBuy] = useState<Buy>({ kind: 'idle' });
@@ -53,37 +59,63 @@ export function Paywall({ onDone, dismissLabel }: { onDone: () => void; dismissL
     setBuy(r === 'nothing' ? { kind: 'restoreEmpty' } : { kind: 'failed', message: r.error });
   };
 
+  const trial = product?.eligibleForTrial && product.trialDays ? product.trialDays : null;
   return (
     <View>
-      <Label tone="amber">OffSwitch Plus</Label>
-      <Title style={{ marginTop: space.sm }}>Every reset, every sound</Title>
-      <Body tone="dim" style={{ marginTop: space.xs }}>Night Lock and Slow Exhale stay free. Plus adds the rest.</Body>
+      {personal && (
+        <View style={styles.compare} accessible accessibilityLabel={`Now: ${personal.scrollMinutes ?? 'some'} minutes scrolling in bed. With OffSwitch: phone off at ${formatClock(personal.bedtime)}.`}>
+          <View style={[styles.side, { borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: color.hairlineStrong }]}>
+            <Label tone="faint">Now</Label>
+            <Title style={styles.compareValue}>{personal.scrollMinutes ? `${personal.scrollMinutes} min` : 'Too long'}</Title>
+            <Caption tone="dim">scrolling in bed</Caption>
+          </View>
+          <View style={styles.side}>
+            <Label tone="amber">With OffSwitch</Label>
+            <Title style={[styles.compareValue, { color: color.amber }]}>{formatClock(personal.bedtime)}</Title>
+            <Caption tone="dim">phone off, every night</Caption>
+          </View>
+        </View>
+      )}
 
-      <Group style={{ marginTop: space.xl }}>
-        {INCLUDED.map((t, i) => (
-          <Row key={t} label={t} last={i === INCLUDED.length - 1} leading={<View style={{ width: 30 }}><Icon name="check" size={16} color={color.amber} weight={2.2} /></View>} />
+      <Title align="center" style={styles.headline}>{trial ? `Try OffSwitch Plus free for ${trial} days` : 'Get your sleep back'}</Title>
+
+      <View style={{ marginTop: space.xl, gap: space.lg }}>
+        {BENEFITS.map((b) => (
+          <View key={b.title} style={styles.benefit}>
+            <View style={styles.benefitIcon}><Icon name={b.icon} size={18} color={color.amber} /></View>
+            <View style={{ flex: 1 }}>
+              <Body style={{ fontFamily: font.semibold }}>{b.title}</Body>
+              <Caption tone="dim">{b.detail}</Caption>
+            </View>
+          </View>
         ))}
-      </Group>
+      </View>
+
+      {timeline && (
+        <View style={styles.timeline}>
+          {timeline.map((t, i) => (
+            <View key={t.title} style={styles.step}>
+              <View style={styles.rail}>
+                <View style={[styles.node, i === 0 && styles.nodeOn]}><Icon name={i === 0 ? 'lock' : i === 1 ? 'bell' : 'sparkle'} size={13} color={i === 0 ? color.amberInk : color.text} weight={2.2} /></View>
+                {i < timeline.length - 1 && <View style={styles.line} />}
+              </View>
+              <View style={{ flex: 1, paddingBottom: i < timeline.length - 1 ? space.lg : 0 }}>
+                <Body style={{ fontFamily: font.semibold }}>{i === 0 ? 'Today' : formatDate(t.at).replace(/, \d{4}$/, '')}</Body>
+                <Caption tone="dim">{i === 0 ? 'Everything in Plus unlocks.' : i === 1 ? 'We remind you the trial is ending.' : `Your plan starts. Cancel anytime before.`}</Caption>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
 
       {products === null && !productsError && <ActivityIndicator color={color.text} style={{ paddingVertical: space.xl }} />}
       {productsError && <View style={{ marginTop: space.xl }}><Notice title="Plans unavailable" body={productsError} action={{ label: 'Try again', onPress: reload }} /></View>}
       {products && (
-        <Group style={{ marginTop: space.xl }}>
-          {products.map((p, i) => (
-            <Choice key={p.id} label={planLabel(p)} detail={planDetail(p, saving)} selected={p.id === selected} onPress={() => setSelected(p.id)} last={i === products.length - 1} />
+        <View style={{ marginTop: space.xl }}>
+          {products.map((p) => (
+            <Choice key={p.id} label={planLabel(p)} detail={planDetail(p, saving)} selected={p.id === selected} onPress={() => setSelected(p.id)} />
           ))}
-        </Group>
-      )}
-
-      {timeline && (
-        <>
-          <Label tone="faint" style={{ marginTop: space.xl, marginBottom: space.sm, marginLeft: space.lg }}>How the trial works</Label>
-          <Group>
-            {timeline.map((t, i) => (
-              <Row key={t.title} label={t.detail} last={i === timeline.length - 1} leading={<Caption tone={i === 0 ? 'amber' : 'dim'} style={styles.when}>{i === 0 ? 'Today' : formatDate(t.at).replace(/, \d{4}$/, '')}</Caption>} />
-            ))}
-          </Group>
-        </>
+        </View>
       )}
 
       {buy.kind === 'pending' && <Caption tone="dim" style={styles.status}>Waiting for approval. Plus unlocks as soon as the purchase is approved.</Caption>}
@@ -92,7 +124,8 @@ export function Paywall({ onDone, dismissLabel }: { onDone: () => void; dismissL
 
       <View style={{ marginTop: space.xl, gap: space.xs }}>
         <Button
-          label={product?.eligibleForTrial && product.trialDays ? `Start ${product.trialDays}-day free trial` : product ? `Subscribe for ${product.displayPrice}/${product.period}` : 'Subscribe'}
+          testID="paywall-buy"
+          label={trial ? 'Start my free week' : product ? `Get my sleep back · ${product.displayPrice}/${product.period}` : 'Subscribe'}
           onPress={() => void onBuy()}
           disabled={!product || buy.kind === 'restoring'}
           busy={buy.kind === 'buying'}
@@ -130,7 +163,18 @@ const LinkText = ({ label, onPress }: { label: string; onPress: () => void }) =>
 );
 
 const styles = StyleSheet.create({
-  when: { width: 64, fontVariant: ['tabular-nums'] },
+  compare: { flexDirection: 'row', borderRadius: radius.lg, backgroundColor: color.surface, paddingVertical: space.lg },
+  side: { flex: 1, alignItems: 'center', gap: 2 },
+  compareValue: { fontFamily: font.bold, fontSize: 30, lineHeight: 36, marginTop: space.xs },
+  headline: { fontFamily: font.bold, fontSize: 30, lineHeight: 36, marginTop: space.xl },
+  benefit: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  benefitIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
+  timeline: { marginTop: space.xl, padding: space.lg, borderRadius: radius.lg, backgroundColor: color.surface },
+  step: { flexDirection: 'row', gap: space.md },
+  rail: { width: 26, alignItems: 'center' },
+  node: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
+  nodeOn: { backgroundColor: color.amber },
+  line: { flex: 1, width: 2, backgroundColor: color.raised, marginVertical: 2 },
   status: { marginTop: space.md },
   links: { flexDirection: 'row', justifyContent: 'center', gap: space.xl, marginTop: space.lg },
 });

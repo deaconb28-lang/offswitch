@@ -10,6 +10,7 @@ describe('onboarding', () => {
       s = nextStep(s);
     }
     expect(seen).toEqual([...STEPS]);
+    expect(seen).toContain('insight');
     expect(prevStep('welcome')).toBeNull();
   });
 

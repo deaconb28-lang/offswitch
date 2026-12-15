@@ -6,10 +6,10 @@ export type Goal = 'sleepSooner' | 'lessScrolling' | 'wakeRested' | 'calmerEveni
 export type ScrollHabit = 'under15' | '15to30' | '30to60' | 'over60';
 
 export const GOALS: readonly { id: Goal; title: string; detail: string }[] = [
-  { id: 'lessScrolling', title: 'Stop scrolling in bed', detail: 'Put the phone down at a set time' },
-  { id: 'sleepSooner', title: 'Fall asleep sooner', detail: 'Slow breathing for a busy mind' },
-  { id: 'wakeRested', title: 'Wake up rested', detail: 'Keep a steady bedtime and wake time' },
-  { id: 'calmerEvenings', title: 'Have calmer evenings', detail: 'A short routine to end the day' },
+  { id: 'lessScrolling', title: 'I scroll when I should be sleeping', detail: 'Put the phone down at a set time' },
+  { id: 'sleepSooner', title: "My mind won't switch off", detail: 'Slow breathing for a busy mind' },
+  { id: 'wakeRested', title: 'I wake up tired', detail: 'Keep a steady bedtime and wake time' },
+  { id: 'calmerEvenings', title: 'My evenings vanish into my phone', detail: 'A short routine to end the day' },
 ];
 
 export const SCROLL_HABITS: readonly { id: ScrollHabit; title: string; detail: string; minutes: number }[] = [
@@ -19,9 +19,10 @@ export const SCROLL_HABITS: readonly { id: ScrollHabit; title: string; detail: s
   { id: 'over60', title: 'More than an hour', detail: 'Scrolling eats into sleep', minutes: 75 },
 ];
 
-export type Draft = { goals: Goal[]; scroll: ScrollHabit | null; bedtime: Minutes; wake: Minutes; nights: Weekday[] };
+export type Draft = { name: string; goals: Goal[]; scroll: ScrollHabit | null; bedtime: Minutes; wake: Minutes; nights: Weekday[] };
 
 export const INITIAL_DRAFT: Draft = {
+  name: '',
   goals: [],
   scroll: null,
   bedtime: DEFAULT_ROUTINE.bedtime,
@@ -29,7 +30,7 @@ export const INITIAL_DRAFT: Draft = {
   nights: [...DEFAULT_ROUTINE.nights],
 };
 
-export const STEPS = ['welcome', 'goals', 'scroll', 'bedtime', 'wake', 'nights', 'screenTime', 'apps', 'reminders', 'plan', 'paywall'] as const;
+export const STEPS = ['welcome', 'name', 'goals', 'scroll', 'math', 'news', 'insight', 'goodNews', 'bedtime', 'wake', 'nights', 'screenTime', 'apps', 'reminders', 'plan', 'paywall'] as const;
 export type Step = (typeof STEPS)[number];
 
 export const stepIndex = (s: Step) => STEPS.indexOf(s);
@@ -56,6 +57,8 @@ export function buildRoutine(d: Draft): Routine {
   const sessionId: ProgramId = d.goals.includes('calmerEvenings') && !d.goals.includes('sleepSooner') ? 'body-scan' : 'slow-exhale';
   return { bedtime: d.bedtime, wake: d.wake, nights: [...d.nights].sort(), windDownMinutes, reminderMinutes: windDownMinutes, sessionId };
 }
+
+export const scrollMinutes = (d: Draft) => SCROLL_HABITS.find((h) => h.id === d.scroll)?.minutes ?? null;
 
 /** Hours per year reclaimed if the reported habit stops, used only as an illustrative projection. */
 export function yearlyHoursBack(d: Draft): number | null {

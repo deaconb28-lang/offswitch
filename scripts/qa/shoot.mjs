@@ -51,25 +51,33 @@ export const SCENARIOS = {
       async (page, snap) => {
         const next = () => page.getByTestId('onboarding-continue').click();
         const pause = () => page.waitForTimeout(700);
-        await snap('01-welcome'); await page.getByTestId('onboarding-primary').click(); await page.waitForTimeout(1200);
-        await snap('02-goals-empty');
-        await page.getByText('Stop scrolling in bed').click(); await page.getByText('Fall asleep sooner').click(); await pause();
+        await snap('01-welcome'); await next(); await pause();
+        await page.getByLabel('First name').fill('Sam'); await pause();
+        await snap('02-name'); await next(); await pause();
+        await page.getByText('I scroll when I should be sleeping').click(); await page.getByText("My mind won't switch off").click(); await pause();
         await snap('03-goals'); await next(); await pause();
         await page.getByText('More than an hour').click(); await pause();
-        await snap('04-scroll'); await next(); await pause();
-        await snap('05-bedtime'); await next(); await pause();
-        await snap('06-wake'); await next(); await pause();
-        await snap('07-nights'); await next(); await pause();
-        await snap('08-screentime'); await next(); await pause();
-        await snap('09-screentime-allowed'); await next(); await pause();
-        await snap('10-apps-empty'); await next(); await pause();
-        await snap('11-apps-chosen'); await next(); await pause();
-        await snap('12-reminders'); await page.getByText('Not now').click(); await pause();
-        await snap('13-plan'); await next(); await page.waitForTimeout(1200);
-        await snap('14-paywall'); await page.getByText('Not now').click(); await page.waitForTimeout(2500);
-        await snap('15-tonight-after');
+        await snap('04-scroll'); await next(); await page.waitForTimeout(900);
+        await snap('05-math'); await page.waitForTimeout(2200);
+        await snap('06-news'); await next(); await pause();
+        await snap('07-insight'); await next(); await pause();
+        await snap('08-goodnews'); await next(); await pause();
+        await snap('09-bedtime'); await next(); await pause();
+        await snap('10-wake'); await next(); await pause();
+        await snap('11-nights'); await next(); await page.waitForTimeout(3600);
+        await snap('12-screentime'); await next(); await pause();
+        await snap('13-screentime-on'); await next(); await pause();
+        await snap('14-apps'); await next(); await pause();
+        await snap('15-apps-chosen'); await next(); await pause();
+        await snap('16-reminders'); await page.getByText('Not now').click(); await pause();
+        await snap('17-plan');
+        const box = await page.getByTestId('hold-commit').boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(700);
+        await snap('18-holding'); await page.waitForTimeout(1100); await page.mouse.up(); await page.waitForTimeout(1500);
+        await snap('19-paywall'); await page.getByText('Not now').click(); await page.waitForTimeout(2500);
+        await snap('20-after');
         await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
-        await snap('16-relaunch-persisted');
+        await snap('21-relaunch');
       },
     ],
   },

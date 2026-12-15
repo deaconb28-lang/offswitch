@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
-import { color, radius, SCREEN_PADDING, space } from './tokens';
+import { color, font, radius, SCREEN_PADDING, space } from './tokens';
 import { Body, Caption, Heading, Label, Mono } from './Type';
 
 export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -121,20 +121,20 @@ export function ToggleRow({ label, detail, value, onChange, last, disabled }: { 
 }
 
 /** A selectable row with a checkmark, grouped like an iOS settings list. */
-export function Choice({ label, detail, selected, onPress, multi, last, mono }: { label: string; detail?: string; selected: boolean; onPress: () => void; multi?: boolean; last?: boolean; mono?: boolean }) {
+export function Choice({ label, detail, selected, onPress, multi, mono }: { label: string; detail?: string; selected: boolean; onPress: () => void; multi?: boolean; last?: boolean; mono?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole={multi ? 'checkbox' : 'radio'}
       accessibilityState={multi ? { checked: selected } : { selected }}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
-      style={({ pressed }) => [styles.row, styles.choice, !last && styles.rowDivider, pressed && { backgroundColor: color.raised }]}
+      style={({ pressed }) => [styles.capsule, selected && styles.capsuleOn, pressed && { opacity: 0.85 }]}
     >
       <View style={{ flex: 1 }}>
-        {mono ? <Mono style={{ fontSize: 17 }}>{label}</Mono> : <Body>{label}</Body>}
+        {mono ? <Mono style={{ fontSize: 18 }}>{label}</Mono> : <Body style={{ fontFamily: font.medium }}>{label}</Body>}
         {detail && <Caption tone="faint" style={{ marginTop: 2 }}>{detail}</Caption>}
       </View>
-      <View style={[styles.check, selected && styles.checkOn]}>{selected && <Icon name="check" size={14} color={color.amberInk} weight={2.6} />}</View>
+      <View style={[styles.check, selected && styles.checkOn]}>{selected && <Icon name="check" size={14} color={color.bg} weight={2.8} />}</View>
     </Pressable>
   );
 }
@@ -163,16 +163,17 @@ export function Notice({ title, body, action, tone = 'default' }: { title: strin
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
-  button: { minHeight: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  primary: { backgroundColor: color.text },
+  button: { minHeight: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
+  primary: { backgroundColor: color.amber },
   secondary: { borderWidth: 1, borderColor: color.hairlineStrong },
   text: { minHeight: 44, paddingHorizontal: 0 },
-  group: { backgroundColor: color.surface, borderRadius: radius.md, overflow: 'hidden' },
+  group: { backgroundColor: color.surface, borderRadius: radius.lg, overflow: 'hidden' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },
-  choice: { minHeight: 56 },
-  check: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: color.hairlineStrong, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: color.amber, borderColor: color.amber },
+  capsule: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: 1.5, borderColor: 'transparent', marginBottom: space.sm },
+  capsuleOn: { borderColor: color.text, backgroundColor: color.raised },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: color.hairlineStrong, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: color.text, borderColor: color.text },
   iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface },
   notice: { padding: space.lg, borderRadius: radius.md, backgroundColor: color.surface, borderLeftWidth: 3, borderLeftColor: color.amber },
 });

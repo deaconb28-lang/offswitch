@@ -1,28 +1,38 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { selectionCount } from '../../domain/nightLock';
-import { buildRoutine, canContinue, GOALS, INITIAL_DRAFT, nextStep, prevStep, SCROLL_HABITS, STEPS, stepIndex, yearlyHoursBack, type Draft, type Step } from '../../domain/onboarding';
+import { buildRoutine, canContinue, GOALS, INITIAL_DRAFT, nextStep, prevStep, SCROLL_HABITS, scrollMinutes, STEPS, stepIndex, yearlyHoursBack, type Draft, type Step } from '../../domain/onboarding';
+import { MathRing } from '../../design/MathRing';
 import { programById } from '../../domain/programs';
 import { ROUTINE_ISSUE_TEXT, routineIssue } from '../../domain/routine';
 import { formatClock, wrapMinutes, WEEKDAY_LETTER, WEEKDAY_SHORT, WEEKDAYS, type Weekday } from '../../domain/time';
-import { Button, Choice, Group, Notice, Row } from '../../design/components';
-import { Icon, type IconName } from '../../design/Icon';
-import { RockerSwitch } from '../../design/RockerSwitch';
+import { Button, Choice, Notice } from '../../design/components';
+import { HoldButton } from '../../design/HoldButton';
+import { Icon } from '../../design/Icon';
+import { Night } from '../../design/Night';
+import { RoutineCapsule } from '../../design/RoutineCapsule';
 import { TimePicker } from '../../design/TimePicker';
-import { color, font, SCREEN_PADDING, space } from '../../design/tokens';
-import { Body, Caption, Clock, Label, Mono, Title } from '../../design/Type';
+import { color, font, radius, SCREEN_PADDING, space } from '../../design/tokens';
+import { Body, Caption, Label, Title } from '../../design/Type';
 import { useApp } from '../../state/app';
 import { useNight } from '../../state/night';
 import { useReminders } from '../../state/reminders';
 import { Paywall } from '../subscription/Paywall';
 
+/** Generated illustrations are 688 × 1024. */
+const ART_ASPECT = 688 / 1024;
+const ART = {
+  hills: require('../../../assets/art/hills.jpg') as ImageSourcePropType,
+  bedroom: require('../../../assets/art/bedroom.jpg') as ImageSourcePropType,
+};
 const PRESETS: { label: string; nights: Weekday[] }[] = [
   { label: 'Every night', nights: [0, 1, 2, 3, 4, 5, 6] },
-  { label: 'School nights, Sunday to Thursday', nights: [0, 1, 2, 3, 4] },
-  { label: 'Weekends only', nights: [5, 6] },
+  { label: 'School nights', nights: [0, 1, 2, 3, 4] },
+  { label: 'Weekends', nights: [5, 6] },
 ];
 const BEDTIMES = [22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 0];
 const WAKES = [6 * 60, 6 * 60 + 30, 7 * 60, 7 * 60 + 30, 8 * 60];
@@ -35,9 +45,11 @@ export function OnboardingScreen() {
   const [step, setStep] = useState<Step>('welcome');
   const [draft, setDraft] = useState<Draft>(INITIAL_DRAFT);
   const [remindersOn, setRemindersOn] = useState(false);
-  const [flipped, setFlipped] = useState(false);
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const routine = { ...buildRoutine(draft), ...(remindersOn ? {} : { reminderMinutes: null }) };
+  const lock = night.lock;
+  const chosen = night.status ? selectionCount(night.status.selection) : 0;
+  const hours = yearlyHoursBack(draft);
 
   const finish = () => {
     dispatch({ type: 'completeOnboarding', at: Date.now(), profile: { goals: draft.goals, scroll: draft.scroll }, routine });
@@ -48,210 +60,300 @@ export function OnboardingScreen() {
     if (n) setStep(n);
     else finish();
   };
+  const afterMath = useCallback(() => setStep('news'), []);
+  const firstName = draft.name.trim();
   const back = prevStep(step);
-  const lock = night.lock;
-  const chosen = night.status ? selectionCount(night.status.selection) : 0;
 
   const primary: { label: string; onPress: () => void; disabled?: boolean } | null = (() => {
     switch (step) {
       case 'welcome':
+        return { label: 'Get started', onPress: advance };
       case 'paywall':
         return null;
-      case 'screenTime':
-        if (lock.kind === 'unauthorized' && lock.canAsk) return { label: 'Allow Screen Time', onPress: () => void night.requestAuthorization() };
-        if (lock.kind === 'unauthorized') return { label: 'Open Settings', onPress: () => void Linking.openSettings() };
-        return { label: 'Continue', onPress: advance };
       case 'apps':
         if (lock.kind === 'unconfigured') return { label: 'Choose apps', onPress: () => void night.chooseApps() };
-        return { label: 'Continue', onPress: advance };
+        return { label: 'Next', onPress: advance };
       case 'reminders':
         return { label: 'Turn on reminders', onPress: () => void reminders.request().then((p) => (setRemindersOn(p === 'granted'), advance())) };
       case 'plan':
-        return { label: 'Looks right', onPress: advance };
+        return null;
+      case 'math':
+        return null;
+      case 'name':
+        return { label: firstName ? 'Next' : 'Skip', onPress: advance };
+      case 'news':
+        return { label: 'Tell me', onPress: advance };
+      case 'insight':
+        return { label: 'And the good news?', onPress: advance };
+      case 'goodNews':
+        return { label: 'Show me how', onPress: advance };
+      case 'screenTime':
+        if (lock.kind === 'unauthorized' && lock.canAsk) return { label: "Let's do this", onPress: () => void night.requestAuthorization() };
+        if (lock.kind === 'unauthorized') return { label: 'Open Settings', onPress: () => void Linking.openSettings() };
+        return { label: 'Next', onPress: advance };
       default:
-        return { label: 'Continue', onPress: advance, disabled: !canContinue(step, draft) };
+        return { label: 'Next', onPress: advance, disabled: !canContinue(step, draft) };
     }
   })();
 
   const secondary =
     step === 'screenTime' && lock.kind === 'unauthorized'
-      ? { label: 'Set up later', onPress: advance }
+      ? { label: 'Not now', onPress: advance }
       : step === 'apps' && lock.kind === 'unconfigured'
         ? { label: 'Choose later', onPress: advance }
         : step === 'reminders'
           ? { label: 'Not now', onPress: advance }
           : null;
 
+  const progressSteps = STEPS.length - 2;
+  const at = stepIndex(step);
+
   return (
-    <View style={[styles.root, { paddingTop: insets.top + space.sm }]}>
+    <Night>
       {step !== 'welcome' && (
-        <View style={styles.top}>
+        <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
           <Pressable onPress={() => back && setStep(back)} accessibilityRole="button" accessibilityLabel="Back" hitSlop={12} style={styles.back}>
-            <Icon name="back" size={20} color={color.text} weight={2} />
+            <Icon name="back" size={22} color={color.text} weight={2} />
           </Pressable>
-          <Mono tone="faint" style={{ fontSize: 13 }} accessibilityLabel={`Step ${stepIndex(step)} of ${STEPS.length - 1}`}>
-            {String(stepIndex(step)).padStart(2, '0')} / {String(STEPS.length - 1).padStart(2, '0')}
-          </Mono>
-          <View style={{ width: 36 }} />
+          <View style={styles.segments} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: progressSteps, now: at }}>
+            {Array.from({ length: progressSteps }, (_, i) => (
+              <View key={i} style={[styles.segment, i < at && styles.segmentOn]} />
+            ))}
+          </View>
+          <View style={{ width: 32 }} />
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Animated.View key={step} entering={FadeIn.duration(350)}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: space.xl }} showsVerticalScrollIndicator={false}>
+        <Animated.View key={step} entering={FadeIn.duration(400)} style={{ flexGrow: 1 }}>
           {step === 'welcome' && (
-            <View style={{ paddingTop: space.xxxl }}>
-              <Label tone="amber">OffSwitch</Label>
-              <Title style={styles.welcome}>Your phone, off at bedtime.</Title>
-              <Body tone="dim" style={{ marginTop: space.md, maxWidth: 320 }}>
-                OffSwitch turns off the apps that keep you up, then turns them back on in the morning.
-              </Body>
-              <View style={{ alignItems: 'center', marginTop: space.xxxl }}>
-                <RockerSwitch
-                  testID="onboarding-primary"
-                  off={flipped}
-                  label="Set up OffSwitch"
-                  hint="Flip to start setting up your night"
-                  onFlip={() => {
-                    setFlipped(true);
-                    setTimeout(advance, 450);
-                  }}
-                />
-                <Caption tone="faint" style={{ marginTop: space.lg }}>Flip the switch to set up your night</Caption>
+            <View style={{ flexGrow: 1 }}>
+              <Art source={ART.hills} height={0.64} />
+              <View style={styles.pad}>
+                <Label tone="amber" align="center">OffSwitch</Label>
+                <Title align="center" style={styles.hero}>Get your sleep back.</Title>
+                <Body tone="dim" align="center" style={{ marginTop: space.md }}>
+                  OffSwitch puts your phone to bed at night, so you can finally rest.
+                </Body>
+              </View>
+            </View>
+          )}
+
+          {step === 'name' && (
+            <Prompt title="What should we call you?" body="So your plan feels like yours.">
+              <TextInput
+                value={draft.name}
+                onChangeText={(name) => set({ name: name.slice(0, 30) })}
+                placeholder="First name"
+                placeholderTextColor={color.textFaint}
+                autoCapitalize="words"
+                autoComplete="given-name"
+                returnKeyType="next"
+                onSubmitEditing={advance}
+                accessibilityLabel="First name"
+                style={styles.input}
+              />
+            </Prompt>
+          )}
+
+          {step === 'math' && (
+            <View style={[styles.pad, styles.centerFill]}>
+              <MathRing label="Let's do the math" onDone={afterMath} />
+            </View>
+          )}
+
+          {step === 'news' && (
+            <View style={[styles.pad, styles.centerFill]}>
+              <Title align="center" style={styles.statement}>{firstName ? `${firstName}, there's` : "There's"} some hard news, and some good news.</Title>
+            </View>
+          )}
+
+          {step === 'goodNews' && (
+            <View style={{ flexGrow: 1 }}>
+              <Art source={ART.bedroom} height={0.5} />
+              <View style={styles.pad}>
+                <Label tone="amber" align="center">The good news</Label>
+                <Title align="center" style={styles.hero}>You can have those nights back.</Title>
+                <Body tone="dim" align="center" style={{ marginTop: space.md }}>
+                  Starting tonight, OffSwitch puts your phone to bed at a time you choose, so you don't have to rely on willpower.
+                </Body>
               </View>
             </View>
           )}
 
           {step === 'goals' && (
-            <Prompt title="What should change at night?" caption="Pick any that apply.">
-              <Group>
-                {GOALS.map((g, i) => (
-                  <Choice key={g.id} multi label={g.title} detail={g.detail} last={i === GOALS.length - 1} selected={draft.goals.includes(g.id)} onPress={() => set({ goals: draft.goals.includes(g.id) ? draft.goals.filter((x) => x !== g.id) : [...draft.goals, g.id] })} />
-                ))}
-              </Group>
+            <Prompt title="What's keeping you up?" body="Pick everything that sounds like you.">
+              {GOALS.map((g) => (
+                <Choice key={g.id} multi label={g.title} selected={draft.goals.includes(g.id)} onPress={() => set({ goals: draft.goals.includes(g.id) ? draft.goals.filter((x) => x !== g.id) : [...draft.goals, g.id] })} />
+              ))}
             </Prompt>
           )}
 
           {step === 'scroll' && (
-            <Prompt title="How long do you scroll in bed?" caption="On a usual night. This stays on your phone.">
-              <Group>
-                {SCROLL_HABITS.map((h, i) => (
-                  <Choice key={h.id} label={h.title} detail={h.detail} last={i === SCROLL_HABITS.length - 1} selected={draft.scroll === h.id} onPress={() => set({ scroll: h.id })} />
-                ))}
-              </Group>
+            <Prompt title="How long do you scroll in bed?" body="On a usual night. This stays on your phone.">
+              {SCROLL_HABITS.map((h) => (
+                <Choice key={h.id} label={h.title} selected={draft.scroll === h.id} onPress={() => set({ scroll: h.id })} />
+              ))}
             </Prompt>
           )}
 
           {step === 'bedtime' && (
-            <Prompt title="When should your phone switch off?" caption="Your chosen apps go quiet at this time.">
+            <Prompt title="When should your phone go to bed?" body="Your chosen apps go quiet at this time.">
               <TimeChoices values={BEDTIMES} value={draft.bedtime} label="Bedtime" onChange={(bedtime) => set({ bedtime })} />
             </Prompt>
           )}
 
           {step === 'wake' && (
-            <Prompt title="When should it switch back on?" caption="Everything comes back on its own.">
+            <Prompt title="And wake up?" body="Everything comes back on its own.">
               <TimeChoices values={WAKES} value={draft.wake} label="Wake up" onChange={(wake) => set({ wake })} />
-              {routineIssue(draft) && <Caption tone="danger" style={{ marginTop: space.md }}>{ROUTINE_ISSUE_TEXT[routineIssue(draft)!]}</Caption>}
+              {routineIssue(draft) && <Caption tone="danger" align="center" style={{ marginTop: space.md }}>{ROUTINE_ISSUE_TEXT[routineIssue(draft)!]}</Caption>}
             </Prompt>
           )}
 
           {step === 'nights' && (
-            <Prompt title="Which nights?" caption="Friday means Friday night, even after midnight.">
+            <Prompt title="Which nights?" body="Friday means Friday night, even after midnight.">
               <View style={styles.days}>
                 {WEEKDAYS.map((d) => {
                   const on = draft.nights.includes(d);
                   return (
                     <Pressable key={d} onPress={() => set({ nights: on ? draft.nights.filter((x) => x !== d) : [...draft.nights, d].sort() })} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${WEEKDAY_SHORT[d]} night`} style={[styles.day, on && styles.dayOn]}>
-                      <Mono style={{ color: on ? color.amberInk : color.textDim, fontFamily: font.monoMedium }}>{WEEKDAY_LETTER[d]}</Mono>
+                      <Body style={{ fontFamily: font.semibold, color: on ? color.bg : color.textDim }}>{WEEKDAY_LETTER[d]}</Body>
                     </Pressable>
                   );
                 })}
               </View>
-              <Group style={{ marginTop: space.xl }}>
-                {PRESETS.map((p, i) => (
-                  <Choice key={p.label} label={p.label} last={i === PRESETS.length - 1} selected={p.nights.length === draft.nights.length && p.nights.every((d) => draft.nights.includes(d))} onPress={() => set({ nights: p.nights })} />
+              <View style={{ marginTop: space.xl }}>
+                {PRESETS.map((p) => (
+                  <Choice key={p.label} label={p.label} selected={p.nights.length === draft.nights.length && p.nights.every((d) => draft.nights.includes(d))} onPress={() => set({ nights: p.nights })} />
                 ))}
-              </Group>
+              </View>
             </Prompt>
+          )}
+
+          {step === 'insight' && hours !== null && (
+            <View style={[styles.pad, { paddingTop: space.xxl }]}>
+              <Label tone="faint" align="center">Every year</Label>
+              <Title align="center" style={styles.bigNumber}>{hours} hours</Title>
+              <Body align="center" style={{ fontFamily: font.medium, fontSize: 20, lineHeight: 28 }}>scrolling in bed</Body>
+              <YearOfNights lit={Math.max(1, Math.round(hours / 24))} />
+              <Body tone="dim" align="center" style={{ marginTop: space.xl }}>
+                That's about {Math.round(hours / 24)} full days a year, awake in the dark with your phone.
+              </Body>
+              <Title align="center" style={{ marginTop: space.xl }}>It doesn't have to be.</Title>
+            </View>
           )}
 
           {step === 'screenTime' && (
-            <Prompt title="Let OffSwitch use Screen Time" caption="Apple's Screen Time does the switching, so it works even when OffSwitch is closed.">
-              <Group>
-                <Fact icon="lock" text="Your app choices stay private. OffSwitch never sees which apps you use." />
-                <Fact icon="sun" text="Apps come back on their own at wake time." />
-                <Fact icon="sparkle" text="Need something at night? Take a five-minute break, or turn the switch back on." last />
-              </Group>
-              {lock.kind === 'unavailable' && <View style={{ marginTop: space.lg }}><Notice title="Not available here" body={`${lock.reason} You can finish setting up and turn it on later.`} /></View>}
-              {lock.kind === 'unauthorized' && !lock.canAsk && <View style={{ marginTop: space.lg }}><Notice tone="danger" title="Screen Time access is off" body="Turn on OffSwitch in Settings › Screen Time › Apps with Screen Time Access." /></View>}
-              {lock.kind !== 'unauthorized' && lock.kind !== 'unavailable' && <Caption tone="amber" style={{ marginTop: space.md, marginLeft: space.lg }}>Screen Time is allowed.</Caption>}
-            </Prompt>
+            <View style={[styles.pad, { paddingTop: space.xxxl }]}>
+              <Label tone="faint">Your answers</Label>
+              {[
+                `${SCROLL_HABITS.find((h) => h.id === draft.scroll)?.title ?? 'Some time'} in bed, most nights.`,
+                draft.goals.includes('sleepSooner') ? "A mind that won't switch off." : 'Nights that run later than you want.',
+                `I can help with that${firstName ? `, ${firstName}` : ''}.`,
+                'To switch your apps off at bedtime, OffSwitch needs Screen Time permission. Your app choices stay private to you.',
+              ].map((line, i) => (
+                <Animated.View key={line} entering={FadeInDown.delay(250 + i * 650).duration(500)}>
+                  <Body style={[styles.note, i >= 2 && { color: color.text }]}>{line}</Body>
+                </Animated.View>
+              ))}
+              {lock.kind === 'unavailable' && <View style={{ marginTop: space.xl }}><Notice title="Not available here" body={`${lock.reason} You can finish setting up and turn it on later.`} /></View>}
+              {lock.kind === 'unauthorized' && !lock.canAsk && <View style={{ marginTop: space.xl }}><Notice tone="danger" title="Screen Time access is off" body="Turn on OffSwitch in Settings › Screen Time › Apps with Screen Time Access." /></View>}
+              {lock.kind !== 'unauthorized' && lock.kind !== 'unavailable' && <Caption tone="amber" style={{ marginTop: space.lg }}>Screen Time is on</Caption>}
+            </View>
           )}
 
           {step === 'apps' && (
-            <Prompt title="Choose what switches off" caption="Social, video, games: anything that keeps you up.">
+            <Prompt title="What should go quiet?" body="Social, video, games: whatever keeps you up.">
               {lock.kind === 'unavailable' || lock.kind === 'unauthorized' ? (
-                <Notice title="Choose apps later" body="Once Screen Time is allowed, pick apps in Settings › Night Lock." />
+                <Notice title="Choose apps later" body="Once Screen Time is on, pick apps in Settings." />
               ) : (
-                <View>
-                  <Clock tone={chosen ? 'amber' : 'faint'}>{String(chosen).padStart(2, '0')}</Clock>
-                  <Body tone="dim">{chosen ? 'apps and categories will switch off at bedtime.' : "nothing chosen yet. Apple's picker opens next."}</Body>
-                  {chosen > 0 && <View style={{ marginTop: space.md, alignSelf: 'flex-start' }}><Button variant="quiet" label="Change apps" onPress={() => void night.chooseApps()} /></View>}
+                <View style={styles.count}>
+                  <Title align="center" style={{ fontSize: 56, lineHeight: 62, color: chosen ? color.amber : color.textFaint }}>{chosen}</Title>
+                  <Body tone="dim" align="center">{chosen ? 'apps and categories go quiet at bedtime' : "Apple's app picker opens next"}</Body>
+                  {chosen > 0 && <View style={{ marginTop: space.md }}><Button variant="quiet" label="Change apps" onPress={() => void night.chooseApps()} /></View>}
                 </View>
               )}
             </Prompt>
           )}
 
           {step === 'reminders' && (
-            <Prompt title="A nudge before bedtime?" caption={`${routine.windDownMinutes} minutes before ${formatClock(draft.bedtime)}, OffSwitch sends one quiet notification.`}>
-              <Group>
-                <Row
-                  label="Time to wind down"
-                  detail={`Put the phone down soon. ${programById(routine.sessionId).title} is ready when you are.`}
-                  leading={<Mono tone="dim" style={{ width: 86, fontSize: 14 }}>{formatClock(wrapMinutes(draft.bedtime - routine.windDownMinutes))}</Mono>}
-                  last
-                />
-              </Group>
+            <Prompt title="A nudge before bed?" body={`${routine.windDownMinutes} minutes before ${formatClock(draft.bedtime)}, one quiet notification.`}>
+              <View style={styles.notification} accessible accessibilityLabel="Example notification: Time to wind down">
+                <View style={styles.notificationIcon}><Icon name="moon" size={18} color={color.amber} /></View>
+                <View style={{ flex: 1 }}>
+                  <Caption tone="faint">OffSwitch · {formatClock(wrapMinutes(draft.bedtime - routine.windDownMinutes))}</Caption>
+                  <Body style={{ fontFamily: font.semibold }}>Time to wind down</Body>
+                  <Caption tone="dim">{programById(routine.sessionId).title} is ready when you are.</Caption>
+                </View>
+              </View>
             </Prompt>
           )}
 
-          {step === 'plan' && <Plan draft={draft} />}
+          {step === 'plan' && (
+            <Prompt title="Your new night starts tonight" body="Change anything later. For now, make it a promise.">
+              <Plan draft={draft} />
+            </Prompt>
+          )}
 
-          {step === 'paywall' && <Paywall onDone={finish} dismissLabel="Not now" />}
+          {step === 'paywall' && <View style={styles.pad}><Paywall onDone={finish} dismissLabel="Not now" personal={{ scrollMinutes: scrollMinutes(draft), bedtime: draft.bedtime }} /></View>}
         </Animated.View>
       </ScrollView>
 
+      {step === 'plan' && (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
+          <HoldButton testID="hold-commit" label="Hold to commit" doneLabel="See you tonight" onDone={advance} />
+        </View>
+      )}
       {(primary || secondary) && (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + space.lg }]}>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
           {primary && <Button testID="onboarding-continue" label={primary.label} onPress={primary.onPress} disabled={primary.disabled} busy={lock.kind === 'activating'} />}
           {secondary && <Button variant="subtle" label={secondary.label} onPress={secondary.onPress} />}
         </View>
       )}
+    </Night>
+  );
+}
+
+/** Full-width art, anchored to its bottom edge so the subject (hills, lamp, phone) stays in frame, fading into the night. */
+function Art({ source, height }: { source: ImageSourcePropType; height: number }) {
+  const { height: screen, width } = useWindowDimensions();
+  const h = Math.round(screen * height);
+  const drawnH = Math.max(h, width / ART_ASPECT);
+  return (
+    <View style={{ height: h, overflow: 'hidden' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Image source={source} style={{ position: 'absolute', left: 0, bottom: 0, width: Math.max(width, drawnH * ART_ASPECT), height: drawnH }} resizeMode="cover" />
+      <LinearGradient colors={['rgba(17,28,53,0)', color.bg]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
 
-function Prompt({ title, caption, children }: { title: string; caption?: string; children: ReactNode }) {
+/** A year of days; the ones lost to bedtime scrolling glow amber. */
+function YearOfNights({ lit }: { lit: number }) {
   return (
-    <View style={{ paddingTop: space.xl }}>
-      <Title>{title}</Title>
-      {caption && <Body tone="dim" style={{ marginTop: space.sm, marginBottom: space.xl }}>{caption}</Body>}
+    <View style={styles.year} accessible accessibilityLabel={`${lit} of 365 days`}>
+      {Array.from({ length: 365 }, (_, i) => (
+        <View key={i} style={[styles.dot, i >= 365 - lit && styles.dotLit]} />
+      ))}
+    </View>
+  );
+}
+
+function Prompt({ title, body, children }: { title: string; body?: string; children: ReactNode }) {
+  return (
+    <View style={[styles.pad, { paddingTop: space.xxl }]}>
+      <Title align="center">{title}</Title>
+      {body && <Body tone="dim" align="center" style={{ marginTop: space.sm, marginBottom: space.xxl }}>{body}</Body>}
       {children}
     </View>
   );
 }
 
-function Fact({ icon, text, last }: { icon: IconName; text: string; last?: boolean }) {
-  return <Row label={text} last={last} leading={<View style={{ width: 30 }}><Icon name={icon} size={18} color={color.textDim} /></View>} />;
-}
-
 function TimeChoices({ values, value, label, onChange }: { values: number[]; value: number; label: string; onChange: (m: number) => void }) {
   return (
     <>
-      <Group>
-        {values.map((v, i) => (
-          <Choice key={v} mono label={formatClock(v)} selected={value === v} onPress={() => onChange(v)} last={i === values.length - 1} />
-        ))}
-      </Group>
+      {values.map((v) => (
+        <Choice key={v} label={formatClock(v)} selected={value === v} onPress={() => onChange(v)} />
+      ))}
       <View style={styles.other}>
         <Body tone="dim">Another time</Body>
         <TimePicker label={label} value={value} onChange={onChange} />
@@ -262,40 +364,51 @@ function TimeChoices({ values, value, label, onChange }: { values: number[]; val
 
 function Plan({ draft }: { draft: Draft }) {
   const r = buildRoutine(draft);
-  const hours = yearlyHoursBack(draft);
   const program = programById(r.sessionId);
-  const rows = [
-    { time: formatClock(wrapMinutes(r.bedtime - r.windDownMinutes)), title: 'Wind down', detail: `${program.title}, ${program.minutes} min` },
-    { time: formatClock(r.bedtime), title: 'Phone off', detail: 'Your chosen apps go quiet' },
-    { time: formatClock(r.wake), title: 'Phone on', detail: 'Everything comes back on its own' },
+  const sections = [
+    { label: 'Wind down', capsule: <RoutineCapsule time={formatClock(wrapMinutes(r.bedtime - r.windDownMinutes))} label={program.title} detail={`${program.minutes} min · ${program.pattern}`} /> },
+    { label: 'Phone off', capsule: <RoutineCapsule fill="dusk" time={formatClock(r.bedtime)} label="Apps go quiet" detail={draft.nights.length === 7 ? 'Every night' : `${draft.nights.length} nights a week`} /> },
+    { label: 'Wake up', capsule: <RoutineCapsule fill="sunrise" time={formatClock(r.wake)} label="Apps come back" detail="Automatically" /> },
   ];
   return (
-    <View style={{ paddingTop: space.xl }}>
-      <Title>Here's your night</Title>
-      <Body tone="dim" style={{ marginTop: space.sm, marginBottom: space.xl }}>Built from your answers. You can change any of it in Settings.</Body>
-      <Group>
-        {rows.map((row, i) => (
-          <Row key={row.title} label={row.title} detail={row.detail} last={i === rows.length - 1} leading={<Mono tone="amber" style={{ width: 86, fontSize: 14 }}>{row.time}</Mono>} />
-        ))}
-      </Group>
-      {hours !== null && (
-        <Body tone="dim" style={{ marginTop: space.xl }}>
-          If those bedtime scrolls stop, that's about <Body>{hours} hours</Body> back in a year.
-        </Body>
-      )}
+    <View>
+      {sections.map((s, i) => (
+        <View key={s.label}>
+          {i > 0 && <View style={styles.spine} />}
+          <View style={styles.panel}>
+            <Label tone="dim" style={{ marginBottom: space.md }}>{s.label}</Label>
+            {s.capsule}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.bg },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SCREEN_PADDING },
-  back: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingHorizontal: SCREEN_PADDING, paddingBottom: space.xxxl },
-  welcome: { fontSize: 34, lineHeight: 40, marginTop: space.md, maxWidth: 320 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: SCREEN_PADDING, paddingBottom: space.sm },
+  back: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  segments: { flex: 1, flexDirection: 'row', gap: 4 },
+  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(242,239,234,0.16)' },
+  segmentOn: { backgroundColor: color.text },
+  pad: { paddingHorizontal: SCREEN_PADDING },
+  hero: { fontSize: 38, lineHeight: 44, marginTop: space.sm, fontFamily: font.bold },
+  centerFill: { flexGrow: 1, justifyContent: 'center', minHeight: 520 },
+  statement: { fontSize: 30, lineHeight: 38, fontFamily: font.medium },
+  note: { fontSize: 20, lineHeight: 28, marginTop: space.lg, color: color.textDim, fontFamily: font.medium },
+  input: { height: 60, borderRadius: radius.pill, backgroundColor: color.surface, paddingHorizontal: space.xl, color: color.text, fontFamily: font.medium, fontSize: 18, borderWidth: 1.5, borderColor: color.hairlineStrong },
+  bigNumber: { fontSize: 64, lineHeight: 70, fontFamily: font.bold, color: color.amber, marginTop: space.sm },
+  year: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center', marginTop: space.xxl },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(242,239,234,0.14)' },
+  dotLit: { backgroundColor: color.amber },
   footer: { paddingHorizontal: SCREEN_PADDING, paddingTop: space.md, gap: space.xs },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface },
-  dayOn: { backgroundColor: color.amber },
-  other: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.lg, paddingHorizontal: space.lg },
+  dayOn: { backgroundColor: color.text },
+  other: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md, paddingHorizontal: space.xl },
+  count: { alignItems: 'center', paddingVertical: space.xl, borderRadius: radius.lg, backgroundColor: color.surface },
+  notification: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.lg, borderRadius: radius.lg, backgroundColor: 'rgba(37,55,96,0.85)' },
+  notificationIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: color.chip, alignItems: 'center', justifyContent: 'center' },
+  panel: { padding: space.lg, borderRadius: radius.lg, backgroundColor: color.surface },
+  spine: { width: 2, height: 16, marginLeft: space.xxl, backgroundColor: color.surface },
 });
