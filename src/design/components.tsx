@@ -3,17 +3,24 @@ import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
+import { Night } from './Night';
 import { color, font, radius, SCREEN_PADDING, space } from './tokens';
 import { Body, Caption, Heading, Label, Mono } from './Type';
 
-export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
+/** Every screen sits on the same night ground, with the same safe-area padding. */
+export function Screen({ children, scroll = true, style, depth = 0.5 }: { children: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; depth?: number }) {
   const insets = useSafeAreaInsets();
   const pad = { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.xxxl, paddingHorizontal: SCREEN_PADDING };
-  if (!scroll) return <View style={[styles.screen, pad, style]}>{children}</View>;
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[pad, style]} showsVerticalScrollIndicator={false}>
-      {children}
-    </ScrollView>
+    <Night depth={depth}>
+      {scroll ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[pad, style]} showsVerticalScrollIndicator={false}>
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[{ flex: 1 }, pad, style]}>{children}</View>
+      )}
+    </Night>
   );
 }
 
@@ -141,6 +148,16 @@ export function Choice({ label, detail, selected, onPress, multi, mono }: { labe
   );
 }
 
+/** The rounded night panel used across tabs, with an optional small label. */
+export function Panel({ label, children, style }: { label?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.panel, style]}>
+      {label && <Label tone="dim" style={{ marginBottom: space.md }}>{label}</Label>}
+      {children}
+    </View>
+  );
+}
+
 export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.group, style]}>{children}</View>;
 }
@@ -169,6 +186,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: color.amber },
   secondary: { borderWidth: 1, borderColor: color.hairlineStrong },
   text: { minHeight: 44, paddingHorizontal: 0 },
+  panel: { padding: space.lg, borderRadius: radius.lg, backgroundColor: color.surface },
   group: { backgroundColor: color.surface, borderRadius: radius.lg, overflow: 'hidden' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },

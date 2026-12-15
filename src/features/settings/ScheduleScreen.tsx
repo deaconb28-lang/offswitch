@@ -76,9 +76,10 @@ export function ScheduleScreen() {
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={`${WEEKDAY_SHORT[d]} night`}
-                  style={[styles.day, on && styles.dayOn]}
+                  hitSlop={4}
+                  style={({ pressed }) => [styles.day, on && styles.dayOn, pressed && { transform: [{ scale: 0.94 }] }]}
                 >
-                  <Body style={{ color: on ? color.amberInk : color.textDim, fontWeight: '600' }}>{WEEKDAY_LETTER[d]}</Body>
+                  <Body style={{ color: on ? color.bg : color.textDim, fontWeight: '600' }}>{WEEKDAY_LETTER[d]}</Body>
                 </Pressable>
               );
             })}
@@ -137,8 +138,8 @@ const styles = StyleSheet.create({
   timeRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingVertical: space.sm },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },
   days: { flexDirection: 'row', justifyContent: 'space-between', padding: space.lg },
-  day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
-  dayOn: { backgroundColor: color.amber },
+  day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
+  dayOn: { backgroundColor: color.text },
   segments: { flexDirection: 'row', gap: space.sm, padding: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },
   segment: { flex: 1, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.hairline },
   segmentOn: { borderColor: color.amber, backgroundColor: color.amberWash },

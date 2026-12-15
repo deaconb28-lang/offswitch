@@ -9,8 +9,9 @@ import type { SessionState } from '../../domain/session';
 import { spokenDuration } from '../../domain/time';
 import { soundById } from '../../domain/sounds';
 import { Button, IconButton } from '../../design/components';
+import { Night } from '../../design/Night';
 import { Lamp } from '../../design/skia/Lamp';
-import { color, font, space } from '../../design/tokens';
+import { font, space } from '../../design/tokens';
 import { Body, Caption, Heading, Mono, Title } from '../../design/Type';
 import { useApp } from '../../state/app';
 import { useNight } from '../../state/night';
@@ -47,6 +48,7 @@ export function SessionScreen({ program }: { program: Program }) {
   const remaining = live ? clock(session.secondsLeft) : clock(totalSeconds(program));
 
   return (
+    <Night depth={1}>
     <View style={[styles.root, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.lg }]}>
       <View style={styles.top}>
         <IconButton icon="close" label={done ? 'Close' : 'End session'} onPress={() => (live || state.status === 'preparing' ? session.end() : close())} />
@@ -136,13 +138,14 @@ export function SessionScreen({ program }: { program: Program }) {
         )}
       </View>
     </View>
+    </Night>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.bg, paddingHorizontal: space.xl },
+  root: { flex: 1, paddingHorizontal: space.xl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  remaining: { width: 48, textAlign: 'right', fontFamily: font.mono, fontSize: 15 },
+  remaining: { width: 52, textAlign: 'right', fontFamily: font.medium, fontSize: 15, fontVariant: ['tabular-nums'] },
   center: { alignItems: 'center', justifyContent: 'center', flex: 1, minHeight: 220 },
   cue: { fontSize: 32, lineHeight: 38, fontWeight: '600' },
   copy: { minHeight: 120 },

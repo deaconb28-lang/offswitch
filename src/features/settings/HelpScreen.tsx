@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { BREAK_MINUTES, MAX_BREAKS } from '../../domain/nightLock';
-import { IconButton, Screen } from '../../design/components';
+import { IconButton, Panel, Screen } from '../../design/components';
 import { space } from '../../design/tokens';
 import { Body, Heading, Title } from '../../design/Type';
 
@@ -35,16 +35,19 @@ const FAQ: { q: string; a: string }[] = [
 export function HelpScreen() {
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.lg }}>
         <Title>How it works</Title>
         <IconButton icon="close" label="Close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} />
       </View>
-      {FAQ.map((f) => (
-        <View key={f.q} style={{ marginTop: space.xl }}>
-          <Heading>{f.q}</Heading>
-          <Body tone="dim" style={{ marginTop: space.sm }}>{f.a}</Body>
-        </View>
-      ))}
+      <Body tone="dim" style={{ marginTop: space.sm }}>Straight answers about what OffSwitch does, and what it never does.</Body>
+      <View style={{ marginTop: space.xl, gap: space.sm }}>
+        {FAQ.map((f) => (
+          <Panel key={f.q}>
+            <Heading>{f.q}</Heading>
+            <Body tone="dim" style={{ marginTop: space.sm }}>{f.a}</Body>
+          </Panel>
+        ))}
+      </View>
     </Screen>
   );
 }

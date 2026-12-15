@@ -163,7 +163,7 @@ const LinkText = ({ label, onPress }: { label: string; onPress: () => void }) =>
 );
 
 const styles = StyleSheet.create({
-  compare: { flexDirection: 'row', borderRadius: radius.lg, backgroundColor: color.surface, paddingVertical: space.lg },
+  compare: { flexDirection: 'row', marginTop: space.xxl, borderRadius: radius.lg, backgroundColor: color.surface, paddingVertical: space.lg },
   side: { flex: 1, alignItems: 'center', gap: 2 },
   compareValue: { fontFamily: font.bold, fontSize: 30, lineHeight: 36, marginTop: space.xs },
   headline: { fontFamily: font.bold, fontSize: 30, lineHeight: 36, marginTop: space.xl },

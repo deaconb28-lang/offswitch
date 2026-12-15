@@ -30,10 +30,19 @@ Copy stays honest: no heartbeat sensing (haptics are real), no app logos (Screen
 - `aps-environment` entitlement removed (local notifications only).
 - Overlapping HealthKit samples from two sources would double-count sleep → interval union.
 
+## Design audit (Hatch-informed night system)
+- One ground everywhere: `Screen` renders on `Night` (dusk gradient, star depth, grain); shared `Panel` (radius 28) replaces ad-hoc cards.
+- Nights: prose summary and a five-row totals table replaced by an art hero ("5 of 7 nights kept"), four stat tiles, the chart in a panel with a real legend, milestone badges with an earned count; the empty state shows when the first night starts.
+- Sound: full-bleed art with the controls anchored low; fixed a visible seam where the art met the ground; timer chips 44pt and labelled "15 min … Off".
+- Reset: program capsules with duration chips, soundscape art tiles (two-line details, no truncation).
+- Routine editor: night toggles 40pt plus hit slop, cream selection instead of seven amber discs.
+- Help: answers in panels with an intro line. Paywall: comparison card clears the close button.
+- `expo lint` could not run in this container: its first-run ESLint setup needs a blocked host.
+
 ## Verification actually executed
 - `npm install` reproducible from `package-lock.json`; versions resolved by `expo install` against SDK 58's bundled map.
 - `tsc --noEmit` strict: clean.
-- Jest: 86 tests passing (scheduling incl. both 2026 DST transitions, session machine, Night Lock derivation, history/streaks/sleep union, onboarding, entitlement, Tonight view model, persistence/reducer, cross-language native contracts).
+- Jest: 87 tests passing (scheduling incl. both 2026 DST transitions, session machine, Night Lock derivation, history/streaks/sleep union, onboarding, entitlement, Tonight view model, persistence/reducer, cross-language native contracts).
 - `expo prebuild -p ios --no-install`: succeeds; generates the app target with Family Controls, HealthKit and App Group entitlements, plus three app-extension targets with their own Family Controls + App Group entitlements.
 - Browser QA (Chromium via Playwright, iPhone 15 Pro and SE sizes): every tab, session (prepare/inhale/exhale/body scan), soundscape, paywall, settings, routine editor, help, all Night Lock states, and a full onboarding journey by real taps including relaunch persistence. Screens in `docs/qa/`.
 
