@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View, type TextProps, type TextStyle } from 'react-native';
 import { color, font } from './tokens';
 
-type Props = TextProps & { tone?: 'default' | 'dim' | 'faint' | 'amber' | 'danger'; align?: TextStyle['textAlign'] };
+type Props = TextProps & { tone?: 'default' | 'dim' | 'faint' | 'accent' | 'red' | 'danger'; align?: TextStyle['textAlign'] };
 
-const tones = { default: color.text, dim: color.textDim, faint: color.textFaint, amber: color.amber, danger: color.danger };
+const tones = { default: color.text, dim: color.textDim, faint: color.textFaint, accent: color.accent, red: color.red, danger: color.danger };
 
 function make(base: TextStyle, maxScale: number, role?: TextProps['accessibilityRole']) {
   return function Styled({ tone = 'default', align, style, ...rest }: Props) {
@@ -12,14 +12,14 @@ function make(base: TextStyle, maxScale: number, role?: TextProps['accessibility
 }
 
 const s = StyleSheet.create({
-  largeTitle: { fontFamily: font.semibold, fontSize: 34, lineHeight: 40, letterSpacing: -0.4 },
-  title: { fontFamily: font.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.3 },
-  heading: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24 },
-  body: { fontFamily: font.regular, fontSize: 17, lineHeight: 25 },
+  largeTitle: { fontFamily: font.display, fontSize: 34, lineHeight: 38, letterSpacing: -1.1 },
+  title: { fontFamily: font.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 },
+  heading: { fontFamily: font.semibold, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  body: { fontFamily: font.regular, fontSize: 16, lineHeight: 24, letterSpacing: -0.1 },
   caption: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
-  label: { fontFamily: font.semibold, fontSize: 13, lineHeight: 16, letterSpacing: 2, textTransform: 'uppercase' },
-  clock: { fontFamily: font.semibold, fontSize: 64, lineHeight: 70, letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
-  mono: { fontFamily: font.medium, fontSize: 16, lineHeight: 21, fontVariant: ['tabular-nums'] },
+  label: { fontFamily: font.mono, fontSize: 10, lineHeight: 14, letterSpacing: 0.8, textTransform: 'uppercase' },
+  clock: { fontFamily: font.extrabold, fontSize: 64, lineHeight: 70, letterSpacing: -2.4, fontVariant: ['tabular-nums'] },
+  mono: { fontFamily: font.mono, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
 });
 
 export const LargeTitle = make(s.largeTitle, 1.3, 'header');

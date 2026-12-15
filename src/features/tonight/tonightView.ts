@@ -7,7 +7,7 @@ import { formatDuration, formatTime, spokenDuration } from '../../domain/time';
 export type TonightAction =
   | 'beginWindDown'
   | 'breathe'
-  | 'lockNow'
+  | 'rescueNow'
   | 'takeBreak'
   | 'endTonight'
   | 'seeWeek'
@@ -32,16 +32,13 @@ export type TonightView = {
 const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const minutesBetween = (a: Date | number, b: Date | number) => (new Date(b).getTime() - new Date(a).getTime()) / 60_000;
 
-/** What the app can do about the lock while the phone is still on. */
+/** Setup the rescue still needs before it can switch apps off, if any. */
 function unlockedAction(lock: NightLock): { action: TonightAction | null; label: string } {
   switch (lock.kind) {
-    case 'scheduled':
-    case 'off':
-      return { action: 'lockNow', label: 'Lock apps now' };
     case 'unauthorized':
       return lock.canAsk ? { action: 'allowScreenTime', label: 'Allow Screen Time' } : { action: null, label: '' };
     case 'unconfigured':
-      return { action: 'chooseApps', label: 'Choose apps to quiet' };
+      return { action: 'chooseApps', label: 'Choose apps to switch off' };
     default:
       return { action: null, label: '' };
   }
@@ -49,7 +46,8 @@ function unlockedAction(lock: NightLock): { action: TonightAction | null; label:
 
 export function tonightView(now: Date, phase: TonightPhase, lock: NightLock, r: Routine): TonightView {
   const program = programById(r.sessionId);
-  const windDown = { action: 'beginWindDown' as const, label: `Start wind-down · ${program.minutes} min` };
+  const windDown = { action: 'beginWindDown' as const, label: `Unwind first · ${program.minutes} min` };
+  const rescue = { action: 'rescueNow' as const, label: 'Rescue me now' };
   const weekday = WEEKDAY_LONG[now.getDay()];
 
   if (lock.kind === 'overridden') {
@@ -59,9 +57,9 @@ export function tonightView(now: Date, phase: TonightPhase, lock: NightLock, r: 
       label: `${weekday} night · break`,
       clock: back,
       line: `You're on a ${left}-minute break. Your phone switches back off at ${back}.`,
-      spoken: `Break. Night Lock switches back on in ${spokenDuration(left)}.`,
+      spoken: `Break. Your rescue resumes in ${spokenDuration(left)}.`,
       lockAction: { locked: false, action: null, label: '' },
-      hero: { label: 'Apps back on for', value: `${left} min`, sub: `Night Lock returns at ${back}` },
+      hero: { label: 'Break ends in', value: `${left} min`, sub: `Your rescue resumes at ${back}` },
       primary: { action: 'breathe', label: 'Breathe instead' },
       secondary: [],
     };
@@ -71,12 +69,12 @@ export function tonightView(now: Date, phase: TonightPhase, lock: NightLock, r: 
     const until = lock.kind === 'active' && lock.until ? new Date(lock.until) : phase.kind === 'night' ? phase.night.end : null;
     const breaks = lock.kind === 'active' ? lock.breaksLeft : 0;
     return {
-      label: 'Phone off until',
+      label: 'Rescued until',
       clock: until ? formatTime(until) : 'Morning',
-      line: 'Your apps are switched off for the night. They come back on their own.',
-      spoken: `Night Lock is on${until ? ` until ${formatTime(until)}` : ''}.`,
+      line: 'Your apps are off for the night. They come back on their own.',
+      spoken: `Rescued${until ? ` until ${formatTime(until)}` : ''}. Your apps are off.`,
       lockAction: { locked: true, action: 'endTonight', label: 'Turn apps back on tonight' },
-      hero: { label: 'Phone off until', value: until ? formatTime(until) : 'morning', sub: 'Rest now. Nothing else needs you.' },
+      hero: { label: 'Rescued until', value: until ? formatTime(until) : 'morning', sub: 'You\u2019re out. Rest now.' },
       primary: { action: 'breathe', label: 'Breathe' },
       secondary: breaks > 0 ? [{ action: 'takeBreak', label: `Five-minute break · ${breaks} left` }] : [],
     };
@@ -86,14 +84,14 @@ export function tonightView(now: Date, phase: TonightPhase, lock: NightLock, r: 
   switch (phase.kind) {
     case 'off':
       return {
-        label: 'No nights planned',
+        label: 'No rescue nights',
         clock: '--:--',
-        line: 'Choose which nights OffSwitch should switch your phone off.',
-        spoken: 'No nights are planned.',
+        line: 'Choose which nights OffSwitch should come get you.',
+        spoken: 'No rescue nights are set.',
         lockAction: { locked: false, ...flip },
-        hero: { label: 'Night Lock', value: 'Off', sub: 'No nights planned yet' },
-        primary: { action: 'chooseNights', label: 'Choose nights' },
-        secondary: [],
+        hero: { label: 'Nightly rescue', value: 'Off', sub: 'No rescue nights set yet' },
+        primary: { action: 'chooseNights', label: 'Choose rescue nights' },
+        secondary: [rescue],
       };
     case 'day':
     case 'windDown': {
@@ -104,24 +102,24 @@ export function tonightView(now: Date, phase: TonightPhase, lock: NightLock, r: 
         clock: at,
         line:
           phase.kind === 'windDown'
-            ? `Time to wind down. Your phone switches off in ${formatDuration(mins)}.`
-            : `Your phone switches off in ${formatDuration(mins)}. Wind down from ${formatTime(phase.windDownAt)}.`,
-        spoken: `Your phone switches off at ${at}, in ${spokenDuration(mins)}.`,
+            ? `Your rescue starts in ${formatDuration(mins)}. Time to unwind.`
+            : `Your rescue starts in ${formatDuration(mins)}. Unwind from ${formatTime(phase.windDownAt)}.`,
+        spoken: `Your rescue starts at ${at}, in ${spokenDuration(mins)}.`,
         lockAction: { locked: false, ...flip },
-        hero: { label: phase.kind === 'windDown' ? 'Time to wind down' : 'Phone off in', value: formatDuration(mins), sub: `at ${at} · until ${formatTime(phase.night.end)}` },
-        primary: windDown,
-        secondary: [],
+        hero: { label: phase.kind === 'windDown' ? 'Rescue soon' : 'Rescue in', value: formatDuration(mins), sub: `at ${at} · phone back at ${formatTime(phase.night.end)}` },
+        primary: rescue,
+        secondary: [windDown],
       };
     }
     case 'night':
       return {
-        label: 'Past bedtime',
+        label: 'Past your rescue time',
         clock: formatTime(phase.night.end),
-        line: `Night Lock isn't on. You can still lock your apps until ${formatTime(phase.night.end)}.`,
-        spoken: 'It is past bedtime and Night Lock is not on.',
+        line: `Still up? A rescue switches your apps off until ${formatTime(phase.night.end)}.`,
+        spoken: 'It is past your rescue time and your apps are still on.',
         lockAction: { locked: false, ...flip },
-        hero: { label: 'Past bedtime', value: formatTime(now), sub: `Lock apps until ${formatTime(phase.night.end)}` },
-        primary: { action: 'breathe', label: 'Breathe' },
+        hero: { label: 'Still up?', value: formatTime(now), sub: `Three minutes, then apps off until ${formatTime(phase.night.end)}` },
+        primary: rescue,
         secondary: [],
       };
     case 'morning': {
@@ -129,11 +127,11 @@ export function tonightView(now: Date, phase: TonightPhase, lock: NightLock, r: 
       return {
         label: 'Good morning',
         clock: next ?? formatTime(now),
-        line: next ? `Your phone is back on. Tonight it switches off at ${next}.` : 'Your phone is back on.',
+        line: next ? `Your phone is back. Tonight's rescue starts at ${next}.` : 'Your phone is back.',
         spoken: 'Good morning.',
         lockAction: { locked: false, action: null, label: '' },
-        hero: { label: 'Good morning', value: next ?? formatTime(now), sub: next ? 'Phone off again tonight' : 'Your phone is back on' },
-        primary: { action: 'seeWeek', label: 'See your week' },
+        hero: { label: 'Good morning', value: next ?? formatTime(now), sub: next ? 'Tonight\u2019s rescue' : 'Your phone is back' },
+        primary: { action: 'seeWeek', label: 'See your record' },
         secondary: [],
       };
     }

@@ -153,11 +153,11 @@ export function achievements(bestStreak: number, nights: readonly NightRecord[],
   const resets = sessions.filter((s) => s.completed).length;
   const hours = nights.reduce((s, n) => s + shieldedMinutes(n, now), 0) / 60;
   return [
-    { id: 'first-night', title: 'First quiet night', detail: 'Keep Night Lock from bedtime to wake.', earned: bestStreak >= 1 },
-    { id: 'three-nights', title: 'Three in a row', detail: 'Keep three scheduled nights back to back.', earned: bestStreak >= 3 },
-    { id: 'full-week', title: 'A full week', detail: 'Keep seven scheduled nights back to back.', earned: bestStreak >= 7 },
-    { id: 'first-reset', title: 'First reset', detail: 'Finish a breathing or body scan session.', earned: resets >= 1 },
-    { id: 'ten-resets', title: 'Ten resets', detail: 'Finish ten sessions.', earned: resets >= 10 },
-    { id: 'hundred-hours', title: '100 quiet hours', detail: 'Spend 100 hours with distractions shielded.', earned: hours >= 100 },
+    { id: 'first-night', title: 'First rescue', detail: 'Stay rescued from your rescue time to morning.', earned: bestStreak >= 1 },
+    { id: 'three-nights', title: 'Three in a row', detail: 'Three rescued nights back to back.', earned: bestStreak >= 3 },
+    { id: 'full-week', title: 'A full week', detail: 'Seven rescued nights back to back.', earned: bestStreak >= 7 },
+    { id: 'first-reset', title: 'First unwind', detail: 'Finish a breathing or body scan session.', earned: resets >= 1 },
+    { id: 'ten-resets', title: 'Ten unwinds', detail: 'Finish ten sessions.', earned: resets >= 10 },
+    { id: 'hundred-hours', title: '100 hours rescued', detail: 'A hundred hours of phone-off quiet.', earned: hours >= 100 },
   ];
 }

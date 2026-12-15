@@ -83,7 +83,7 @@ enum NightEngine {
     if let failure {
       center.stopMonitoring(center.activities.filter(NightShared.isNight) + [NightShared.manualActivity, NightShared.breakActivity])
       NightShared.endNight(endedBy: "failsafe", now: now)
-      NightShared.defaults?.set("Night Lock could not be scheduled (\(failure)). Your apps are not restricted.", forKey: Key.lastError)
+      NightShared.defaults?.set("Tonight's rescue could not be set (\(failure)). Your apps are all on.", forKey: Key.lastError)
       return status()
     }
 

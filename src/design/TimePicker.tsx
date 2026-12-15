@@ -15,7 +15,7 @@ export function TimePicker({ value, onChange, label, variant = 'compact' }: Time
       display={variant === 'wheel' ? 'spinner' : 'compact'}
       minuteInterval={5}
       themeVariant="dark"
-      accentColor={color.amber}
+      accentColor={color.accent}
       textColor={color.text}
       accessibilityLabel={label}
       onChange={(_, d) => d && onChange(minutesOf(d))}

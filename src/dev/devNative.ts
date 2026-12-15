@@ -32,7 +32,7 @@ function base(f: Fixture, now: number): NativeNightStatus {
   if (f === 'unauthorized') return { ...s, authorization: 'notDetermined', selection: { apps: 0, categories: 0, domains: 0 }, scheduledNights: 0 };
   if (f === 'denied') return { ...s, authorization: 'denied' };
   if (f === 'unconfigured') return { ...s, selection: { apps: 0, categories: 0, domains: 0 }, scheduledNights: 0 };
-  if (f === 'failed') return { ...s, scheduledNights: 0, lastError: 'Night Lock could not be scheduled. Your apps are not restricted.' };
+  if (f === 'failed') return { ...s, scheduledNights: 0, lastError: 'Tonight\'s rescue could not be set. Your apps are all on.' };
   if (f === 'active') return { ...s, shielding: true, shieldedSince: now - 2 * HOUR, activeUntil: nextSeven(now) };
   if (f === 'break') return { ...s, shielding: false, shieldedSince: now - HOUR, activeUntil: nextSeven(now), breakUntil: now + 4 * 60_000, breaksUsed: 1 };
   return s;
@@ -70,8 +70,8 @@ export function installDevNative(search: string) {
   const health = params.get('health') === '1';
   const ok = async () => ({ ...status });
   const products: Product[] = [
-    { id: 'app.offswitch.premium.yearly', title: 'Yearly', displayPrice: '$39.99', price: 39.99, period: 'year', monthlyEquivalent: '$3.33', trialDays: 7, eligibleForTrial: true },
-    { id: 'app.offswitch.premium.monthly', title: 'Monthly', displayPrice: '$6.99', price: 6.99, period: 'month', monthlyEquivalent: null, trialDays: null, eligibleForTrial: false },
+    { id: 'app.offswitch.premium.yearly', title: 'Yearly', displayPrice: '$39.99', price: 39.99, period: 'year', monthlyEquivalent: '$3.33', trialDays: 3, eligibleForTrial: true },
+    { id: 'app.offswitch.premium.monthly', title: 'Monthly', displayPrice: '$7.99', price: 7.99, period: 'month', monthlyEquivalent: null, trialDays: null, eligibleForTrial: false },
   ];
   const entitlement = () => (premium ? { kind: 'active' as const, productId: products[0].id, expiresAt: now + 300 * 86_400_000, willRenew: true } : { kind: 'none' as const });
 

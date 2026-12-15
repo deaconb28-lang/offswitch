@@ -1,4 +1,4 @@
-import { cueAt, orbLevel, orbPlan, programById, PROGRAMS, totalSeconds } from '../src/domain/programs';
+import { cueAt, orbLevel, orbPlan, programById, PROGRAMS, pulseIntervalMs, totalSeconds } from '../src/domain/programs';
 import { elapsedMs, PREPARE_MS, reduceSession, SETTLE_MS, type SessionEvent, type SessionState } from '../src/domain/session';
 
 const TOTAL = 60_000;
@@ -96,5 +96,25 @@ describe('programs', () => {
 
   it('every program has a non-zero duration', () => {
     for (const p of PROGRAMS) expect(totalSeconds(p)).toBeGreaterThan(0);
+  });
+});
+
+describe('rescue program', () => {
+  const rescue = programById('rescue');
+  it('runs slow-down, breathe, then lights out, about three minutes in all', () => {
+    expect(totalSeconds(rescue)).toBe(178);
+    expect(cueAt(rescue, 2).key.startsWith('slow')).toBe(true);
+    expect(cueAt(rescue, 2).label).toBe('Slow down');
+    expect(cueAt(rescue, 60).label).toMatch(/Breathe (in|out)/);
+    expect(cueAt(rescue, 125).key).toBe('drop-0');
+    expect(cueAt(rescue, 177).label).toBe('Lights out. Sleep well.');
+  });
+  it('slows the pulse from 90 to 60 a minute across the first phase', () => {
+    expect(pulseIntervalMs(0, 48)).toBe(667);
+    expect(pulseIntervalMs(48, 48)).toBe(1000);
+    expect(pulseIntervalMs(24, 48)).toBe(800);
+  });
+  it('lays the orb rhythm end to end so it never repeats out of phase', () => {
+    expect(orbPlan(rescue.guide).cycle).toBe(178);
   });
 });

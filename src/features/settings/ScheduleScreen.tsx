@@ -8,8 +8,8 @@ import { WEEKDAY_LETTER, WEEKDAY_SHORT, WEEKDAYS, type Weekday } from '../../dom
 import { Choice, Section, ToggleRow } from '../../design/components';
 import { BedtimeDial } from '../../design/skia/BedtimeDial';
 import { TimePicker } from '../../design/TimePicker';
-import { color, radius, SCREEN_PADDING, space } from '../../design/tokens';
-import { Body, Caption, Heading } from '../../design/Type';
+import { color, font, radius, SCREEN_PADDING, space } from '../../design/tokens';
+import { Body, Caption, Heading, Label } from '../../design/Type';
 import { ScrollView } from 'react-native';
 import { useApp } from '../../state/app';
 import { usePurchases } from '../../state/purchases';
@@ -42,9 +42,9 @@ export function ScheduleScreen() {
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top > 20 ? space.md : insets.top + space.md }]}>
         <Pressable onPress={close} accessibilityRole="button" hitSlop={12}><Body tone="dim">Cancel</Body></Pressable>
-        <Heading>Routine</Heading>
+        <Heading>Rescue window</Heading>
         <Pressable onPress={save} disabled={!!issue} accessibilityRole="button" accessibilityState={{ disabled: !!issue }} hitSlop={12}>
-          <Body style={{ color: issue ? color.textFaint : color.amber, fontWeight: '600' }}>Save</Body>
+          <Body style={{ color: issue ? color.textFaint : color.accent, fontFamily: font.semibold }}>Save</Body>
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING, paddingBottom: insets.bottom + space.xxxl }}>
@@ -54,17 +54,17 @@ export function ScheduleScreen() {
 
         <Section>
           <View style={[styles.timeRow, styles.divider]}>
-            <Body>Bedtime</Body>
-            <TimePicker label="Bedtime" value={draft.bedtime} onChange={(bedtime) => set({ bedtime })} />
+            <Body>Rescue starts</Body>
+            <TimePicker label="Rescue starts" value={draft.bedtime} onChange={(bedtime) => set({ bedtime })} />
           </View>
           <View style={styles.timeRow}>
-            <Body>Wake up</Body>
-            <TimePicker label="Wake up" value={draft.wake} onChange={(wake) => set({ wake })} />
+            <Body>Phone back</Body>
+            <TimePicker label="Phone back" value={draft.wake} onChange={(wake) => set({ wake })} />
           </View>
         </Section>
         {issue && <Caption tone="danger" style={{ marginTop: space.sm, marginHorizontal: space.xs }}>{ROUTINE_ISSUE_TEXT[issue]}</Caption>}
 
-        <Section title="Nights">
+        <Section title="Rescue nights">
           <View style={styles.days}>
             {WEEKDAYS.map((d) => {
               const on = draft.nights.includes(d);
@@ -78,14 +78,14 @@ export function ScheduleScreen() {
                   hitSlop={4}
                   style={({ pressed }) => [styles.day, on && styles.dayOn, pressed && { transform: [{ scale: 0.94 }] }]}
                 >
-                  <Body style={{ color: on ? color.bg : color.textDim, fontWeight: '600' }}>{WEEKDAY_LETTER[d]}</Body>
+                  <Body style={{ color: on ? color.onAccent : color.textDim, fontFamily: font.semibold }}>{WEEKDAY_LETTER[d]}</Body>
                 </Pressable>
               );
             })}
           </View>
         </Section>
 
-        <Section title="Wind-down">
+        <Section title="Unwind before">
           <View style={styles.segments} accessibilityRole="radiogroup">
             {WIND_DOWN.map((m) => {
               const on = draft.windDownMinutes === m;
@@ -104,7 +104,7 @@ export function ScheduleScreen() {
             })}
           </View>
           <ToggleRow
-            label="Remind me to wind down"
+            label="Heads-up before the rescue"
             detail={reminders.permission === 'denied' ? 'Notifications are off for OffSwitch in iOS Settings.' : undefined}
             value={draft.reminderMinutes !== null}
             onChange={(v) => void setReminder(v)}
@@ -113,8 +113,8 @@ export function ScheduleScreen() {
         </Section>
 
         <View style={{ marginTop: space.xxl }}>
-          <Caption tone="faint" style={{ marginBottom: space.md, marginLeft: space.xs, letterSpacing: 1.6, fontWeight: '600' }}>WIND-DOWN PRACTICE</Caption>
-          {PROGRAMS.map((p) => {
+          <Label tone="faint" style={{ marginBottom: space.md, marginLeft: space.xs }}>Unwind with</Label>
+          {PROGRAMS.filter((p) => p.id !== 'rescue').map((p) => {
             const locked = p.premium && !premium;
             return (
               <Choice
@@ -138,8 +138,8 @@ const styles = StyleSheet.create({
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },
   days: { flexDirection: 'row', justifyContent: 'space-between', padding: space.lg },
   day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
-  dayOn: { backgroundColor: color.text },
+  dayOn: { backgroundColor: color.accentStrong },
   segments: { flexDirection: 'row', gap: space.sm, padding: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },
   segment: { flex: 1, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color.hairline },
-  segmentOn: { borderColor: color.amber, backgroundColor: color.amberWash },
+  segmentOn: { borderColor: color.accent, backgroundColor: color.accentWash },
 });

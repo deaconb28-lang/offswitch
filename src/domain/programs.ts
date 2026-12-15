@@ -1,9 +1,12 @@
-export type ProgramId = 'slow-exhale' | 'box' | 'four-seven-eight' | 'body-scan';
+export type ProgramId = 'rescue' | 'slow-exhale' | 'box' | 'four-seven-eight' | 'body-scan';
 export type BreathKind = 'in' | 'holdFull' | 'out' | 'holdEmpty';
 export type BreathStep = { kind: BreathKind; seconds: number };
+/** One stage of the Rescue: its length, the breath rhythm the orb follows, and optional spoken prompts. */
+export type RescuePhase = { id: 'slow' | 'breathe' | 'drop'; seconds: number; steps: readonly BreathStep[]; prompts: readonly string[] };
 export type Guide =
   | { kind: 'breath'; steps: readonly BreathStep[] }
-  | { kind: 'scan'; stepSeconds: number; prompts: readonly string[] };
+  | { kind: 'scan'; stepSeconds: number; prompts: readonly string[] }
+  | { kind: 'rescue'; phases: readonly RescuePhase[] };
 
 export type Program = {
   id: ProgramId;
@@ -21,6 +24,27 @@ const breath = (...pairs: [BreathKind, number][]): Guide => ({
 });
 
 export const PROGRAMS: readonly Program[] = [
+  {
+    id: 'rescue',
+    title: 'Rescue',
+    pattern: 'Slow down · breathe · lights out',
+    summary: 'Three minutes from the feed to the pillow, then your apps stay off until morning.',
+    minutes: 3,
+    premium: true,
+    guide: {
+      kind: 'rescue',
+      phases: [
+        { id: 'slow', seconds: 48, steps: [{ kind: 'in', seconds: 3 }, { kind: 'out', seconds: 3 }], prompts: [] },
+        { id: 'breathe', seconds: 70, steps: [{ kind: 'in', seconds: 4 }, { kind: 'out', seconds: 6 }], prompts: [] },
+        {
+          id: 'drop',
+          seconds: 60,
+          steps: [{ kind: 'in', seconds: 5 }, { kind: 'out', seconds: 7 }],
+          prompts: ['Let your eyes get heavy.', 'Put the phone face down.', 'Lights out. Sleep well.'],
+        },
+      ],
+    },
+  },
   {
     id: 'slow-exhale',
     title: 'Slow Exhale',
@@ -83,11 +107,20 @@ const SCAN_RHYTHM: readonly BreathStep[] = [
   { kind: 'out', seconds: 5 },
 ];
 
-export const rhythmOf = (g: Guide): readonly BreathStep[] => (g.kind === 'breath' ? g.steps : SCAN_RHYTHM);
+/** The Rescue's rhythm laid end to end: each phase repeats its steps to fill its time. */
+function rescueSteps(phases: readonly RescuePhase[]): BreathStep[] {
+  return phases.flatMap((ph) => {
+    const cycle = cycleSeconds(ph.steps);
+    return Array.from({ length: Math.max(1, Math.round(ph.seconds / cycle)) }, () => ph.steps).flat();
+  });
+}
+
+export const rhythmOf = (g: Guide): readonly BreathStep[] => (g.kind === 'breath' ? g.steps : g.kind === 'rescue' ? rescueSteps(g.phases) : SCAN_RHYTHM);
 const cycleSeconds = (steps: readonly BreathStep[]) => steps.reduce((s, x) => s + x.seconds, 0);
 
 export function totalSeconds(p: Program): number {
   if (p.guide.kind === 'scan') return p.guide.stepSeconds * p.guide.prompts.length;
+  if (p.guide.kind === 'rescue') return cycleSeconds(rescueSteps(p.guide.phases));
   const cycle = cycleSeconds(p.guide.steps);
   return Math.max(1, Math.round((p.minutes * 60) / cycle)) * cycle;
 }
@@ -132,7 +165,41 @@ export const BREATH_LABEL: Record<BreathKind, string> = {
 export type Cue = { key: string; label: string; detail: string | null; kind: BreathKind; secondsLeft: number };
 
 /** What to show and announce at `elapsed` seconds. `key` changes exactly when the cue changes. */
+/** The Rescue phase at `elapsed` seconds, and seconds into it. */
+export function rescuePhaseAt(phases: readonly RescuePhase[], elapsed: number): { phase: RescuePhase; at: number } {
+  let t = Math.max(0, elapsed);
+  for (const phase of phases) {
+    const len = cycleSeconds(phase.steps) * Math.max(1, Math.round(phase.seconds / cycleSeconds(phase.steps)));
+    if (t < len) return { phase, at: t };
+    t -= len;
+  }
+  const last = phases[phases.length - 1];
+  return { phase: last, at: last.seconds };
+}
+
+/** The haptic pulse in the Rescue's first phase slows from 90 to 60 beats a minute. */
+export function pulseIntervalMs(at: number, phaseSeconds: number): number {
+  const p = Math.min(1, Math.max(0, at / phaseSeconds));
+  return Math.round(60_000 / (90 - 30 * p));
+}
+
 export function cueAt(p: Program, elapsed: number): Cue {
+  if (p.guide.kind === 'rescue') {
+    const { phase, at } = rescuePhaseAt(p.guide.phases, elapsed);
+    const cycle = cycleSeconds(phase.steps);
+    const n = Math.floor(at / cycle);
+    let t = at - n * cycle;
+    let i = 0;
+    while (i < phase.steps.length - 1 && t >= phase.steps[i].seconds) t -= phase.steps[i++].seconds;
+    const step = phase.steps[i];
+    const secondsLeft = Math.max(1, Math.ceil(step.seconds - t));
+    if (phase.id === 'drop' && phase.prompts.length) {
+      const k = Math.min(phase.prompts.length - 1, Math.floor(at / (phase.seconds / phase.prompts.length)));
+      return { key: `drop-${k}`, label: phase.prompts[k], detail: null, kind: step.kind, secondsLeft };
+    }
+    if (phase.id === 'slow') return { key: `slow-${n}-${i}`, label: 'Slow down', detail: 'Follow the pulse', kind: step.kind, secondsLeft };
+    return { key: `breathe-${n}-${i}`, label: BREATH_LABEL[step.kind], detail: null, kind: step.kind, secondsLeft };
+  }
   const steps = rhythmOf(p.guide);
   const cycle = cycleSeconds(steps);
   const cycleIndex = Math.floor(elapsed / cycle);

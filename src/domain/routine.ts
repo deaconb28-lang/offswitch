@@ -42,6 +42,6 @@ export function routineIssue(r: Pick<Routine, 'bedtime' | 'wake'>): RoutineIssue
 }
 
 export const ROUTINE_ISSUE_TEXT: Record<RoutineIssue, string> = {
-  windowTooShort: 'Night Lock needs at least an hour between bedtime and wake.',
-  windowTooLong: 'Keep Night Lock under 16 hours so your phone is never locked all day.',
+  windowTooShort: 'Leave at least an hour between your rescue time and phone-back time.',
+  windowTooLong: 'Keep your rescue window under 16 hours so your phone is never off all day.',
 };

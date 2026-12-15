@@ -11,7 +11,7 @@ const routine = { bedtime: 1380, wake: 420, nights: [0, 1, 2, 3, 4, 5, 6], windD
 const saved = (o = {}) => ({
   version: 1,
   onboarding: { status: 'complete', at: Date.parse('2026-11-01T12:00:00') },
-  profile: { goals: ['lessScrolling'], scroll: '30to60' },
+  profile: { goals: [], scroll: 'oneToTwo' },
   routine,
   prefs: { haptics: true, voice: false, dimScreen: true, soundscape: 'rain', health: false },
   sessions: [],
@@ -52,29 +52,27 @@ export const SCENARIOS = {
         const next = () => page.getByTestId('onboarding-continue').click();
         const pause = () => page.waitForTimeout(700);
         await snap('01-welcome'); await next(); await pause();
-        await page.getByLabel('First name').fill('Sam'); await pause();
-        await snap('02-name'); await next(); await pause();
-        await page.getByText('I scroll when I should be sleeping').click(); await page.getByText("My mind won't switch off").click(); await pause();
-        await snap('03-goals'); await next(); await pause();
-        await page.getByLabel('More than an hour').click(); await pause();
-        await snap('04-scroll'); await next(); await page.waitForTimeout(900);
-        await snap('05-math'); await page.waitForTimeout(2200);
-        await snap('06-news'); await next(); await pause();
-        await snap('07-insight'); await next(); await pause();
-        await snap('08-goodnews'); await next(); await pause();
-        await snap('09-bedtime'); await next(); await pause();
-        await snap('10-wake'); await next(); await pause();
-        await snap('11-nights'); await next(); await page.waitForTimeout(3600);
-        await snap('12-screentime'); await next(); await pause();
-        await snap('13-screentime-on'); await next(); await pause();
-        await snap('14-apps'); await next(); await pause();
-        await snap('15-apps-chosen'); await next(); await pause();
-        await snap('16-reminders'); await page.getByText('Not now').click(); await pause();
-        await snap('17-plan');
+        await page.waitForTimeout(2200);
+        await snap('02-reframe'); await next(); await pause();
+        await page.getByText('12:30 to 2:00 AM').click(); await pause();
+        await snap('03-trap'); await next(); await pause();
+        await snap('04-window'); await next(); await pause();
+        await page.getByText('1 to 2 hours').click(); await page.waitForTimeout(900);
+        await snap('05-tax'); await next(); await pause();
+        await snap('06-demo');
+        const demo = await page.getByTestId('hold-demo').boundingBox();
+        await page.mouse.move(demo.x + demo.width / 2, demo.y + demo.height / 2); await page.mouse.down(); await page.waitForTimeout(2000);
+        await snap('07-demo-holding'); await page.waitForTimeout(2600); await page.mouse.up(); await pause();
+        await snap('08-demo-done'); await next(); await pause();
+        await snap('09-screentime'); await next(); await pause();
+        await snap('10-screentime-on'); await next(); await pause();
+        await snap('11-apps'); await next(); await pause();
+        await snap('12-apps-chosen'); await next(); await pause();
+        await snap('13-plan');
         const box = await page.getByTestId('hold-commit').boundingBox();
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(700);
-        await snap('18-holding'); await page.waitForTimeout(1100); await page.mouse.up(); await page.waitForTimeout(1500);
-        await snap('19-paywall'); await page.getByText('Not now').click(); await page.waitForTimeout(2500);
+        await snap('14-holding'); await page.waitForTimeout(1100); await page.mouse.up(); await page.waitForTimeout(1500);
+        await snap('15-paywall'); await page.getByText('Not now').click(); await page.waitForTimeout(2500);
         await snap('20-after');
         await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(2500);
         await snap('21-relaunch');

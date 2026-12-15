@@ -1,18 +1,23 @@
 import { type ReactNode } from 'react';
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
-import { Night } from './Night';
-import { color, font, radius, SCREEN_PADDING, space } from './tokens';
+import { spring } from './motion';
+import { Smoke } from './Smoke';
+import { color, font, radius, SCREEN_PADDING, space, TAB_CLEARANCE } from './tokens';
 import { Body, Caption, Heading, Label, Mono } from './Type';
 
-/** Every screen sits on the same night ground, with the same safe-area padding. */
+const tick = () => Platform.OS === 'ios' && void Haptics.selectionAsync();
+
+/** Every screen sits on the same smoke ground, with the same safe-area padding and room for the floating tab bar. */
 export function Screen({ children, scroll = true, style, depth = 0.5 }: { children: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; depth?: number }) {
   const insets = useSafeAreaInsets();
-  const pad = { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.xxxl, paddingHorizontal: SCREEN_PADDING };
+  const pad = { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + TAB_CLEARANCE, paddingHorizontal: SCREEN_PADDING };
   return (
-    <Night depth={depth}>
+    <Smoke depth={depth}>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={[pad, style]} showsVerticalScrollIndicator={false}>
           {children}
@@ -20,14 +25,42 @@ export function Screen({ children, scroll = true, style, depth = 0.5 }: { childr
       ) : (
         <View style={[{ flex: 1 }, pad, style]}>{children}</View>
       )}
-    </Night>
+    </Smoke>
+  );
+}
+
+/** Press feedback on a spring: a small dip on press, a settle on release. */
+export function PressScale({ children, onPress, style, disabled, scaleTo = 0.97, haptic, ...a11y }: {
+  children: ReactNode;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  disabled?: boolean;
+  scaleTo?: number;
+  haptic?: boolean;
+} & Pick<React.ComponentProps<typeof Pressable>, 'accessibilityRole' | 'accessibilityLabel' | 'accessibilityHint' | 'accessibilityState' | 'testID' | 'hitSlop'>) {
+  const s = useSharedValue(1);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return (
+    <Pressable
+      {...a11y}
+      disabled={disabled}
+      onPress={onPress}
+      onPressIn={() => {
+        s.value = spring(scaleTo, 'follow');
+        if (haptic) tick();
+      }}
+      onPressOut={() => (s.value = spring(1, 'settle'))}
+    >
+      <Animated.View style={[style, anim]}>{children}</Animated.View>
+    </Pressable>
   );
 }
 
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'quiet' | 'subtle';
+  /** primary: white ink pill. accent: signal blue. secondary: glass. quiet: blue text. subtle: grey text. */
+  variant?: 'primary' | 'accent' | 'secondary' | 'quiet' | 'subtle';
   disabled?: boolean;
   busy?: boolean;
   hint?: string;
@@ -36,10 +69,11 @@ type ButtonProps = {
 
 export function Button({ label, onPress, variant = 'primary', disabled, busy, hint, testID }: ButtonProps) {
   const inactive = disabled || busy;
-  const fg = variant === 'primary' ? color.amberInk : variant === 'quiet' ? color.amber : variant === 'subtle' ? color.textDim : color.text;
+  const fg = variant === 'primary' ? color.onInk : variant === 'accent' ? color.onAccent : variant === 'quiet' ? color.accent : variant === 'subtle' ? color.textDim : color.text;
   const text = variant === 'quiet' || variant === 'subtle';
+  const content = busy ? <ActivityIndicator color={fg} /> : <Heading style={{ color: fg, fontFamily: font.semibold }}>{label}</Heading>;
   return (
-    <Pressable
+    <PressScale
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -48,25 +82,22 @@ export function Button({ label, onPress, variant = 'primary', disabled, busy, hi
       disabled={inactive}
       onPress={onPress}
       hitSlop={text ? 10 : 0}
-      style={({ pressed }) => [
-        styles.button,
-        variant === 'primary' && styles.primary,
-        variant === 'secondary' && styles.secondary,
-        text && styles.text,
-        inactive && { opacity: 0.4 },
-        pressed && { opacity: 0.7 },
-      ]}
+      style={[inactive && { opacity: 0.4 }]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Heading style={{ color: fg }}>{label}</Heading>}
-    </Pressable>
+      {variant === 'secondary' ? (
+        <Glass radius={radius.pill} interactive style={styles.button}>{content}</Glass>
+      ) : (
+        <View style={[styles.button, variant === 'primary' && styles.primary, variant === 'accent' && styles.accent, text && styles.text]}>{content}</View>
+      )}
+    </PressScale>
   );
 }
 
 export function Section({ title, children, footer, style }: { title?: string; children: ReactNode; footer?: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ marginTop: space.xxl }, style]}>
+    <View style={[{ marginTop: space.xl }, style]}>
       {title && <Label tone="faint" style={{ marginBottom: space.sm, marginLeft: space.lg }}>{title}</Label>}
-      <View style={styles.group}>{children}</View>
+      <Glass radius={24}>{children}</Glass>
       {footer && <Caption tone="faint" style={{ marginTop: space.sm, marginHorizontal: space.lg }}>{footer}</Caption>}
     </View>
   );
@@ -78,14 +109,14 @@ type RowProps = {
   detail?: string;
   onPress?: () => void;
   icon?: IconName;
-  tone?: 'default' | 'danger' | 'amber';
+  tone?: 'default' | 'danger' | 'accent';
   leading?: ReactNode;
   last?: boolean;
   testID?: string;
 };
 
 export function Row({ label, value, detail, onPress, icon, tone = 'default', leading, last, testID }: RowProps) {
-  const labelColor = tone === 'danger' ? color.danger : tone === 'amber' ? color.amber : color.text;
+  const labelColor = tone === 'danger' ? color.danger : tone === 'accent' ? color.accent : color.text;
   const content = (
     <View style={[styles.row, !last && styles.rowDivider]}>
       {leading}
@@ -100,7 +131,7 @@ export function Row({ label, value, detail, onPress, icon, tone = 'default', lea
   );
   if (!onPress) return <View accessible accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}>{content}</View>;
   return (
-    <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(', ')} accessibilityHint={detail} style={({ pressed }) => pressed && { backgroundColor: color.raised }}>
+    <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={[label, value].filter(Boolean).join(', ')} accessibilityHint={detail} style={({ pressed }) => pressed && { backgroundColor: color.hairline }}>
       {content}
     </Pressable>
   );
@@ -119,81 +150,83 @@ export function ToggleRow({ label, detail, value, onChange, last, disabled }: { 
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ true: color.amber, false: color.raised }}
-        thumbColor={color.text}
+        trackColor={{ true: color.accentStrong, false: color.raised }}
+        thumbColor="#FFFFFF"
         ios_backgroundColor={color.raised}
-        {...({ activeThumbColor: color.text } as object)}
+        {...({ activeThumbColor: '#FFFFFF' } as object)}
       />
     </View>
   );
 }
 
-/** A selectable row with a checkmark, grouped like an iOS settings list. */
-export function Choice({ label, detail, selected, onPress, multi, mono }: { label: string; detail?: string; selected: boolean; onPress: () => void; multi?: boolean; last?: boolean; mono?: boolean }) {
+/** A selectable glass capsule; the chosen one takes the signal blue. */
+export function Choice({ label, detail, selected, onPress, multi, mono }: { label: string; detail?: string; selected: boolean; onPress: () => void; multi?: boolean; mono?: boolean }) {
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
+      haptic
+      scaleTo={0.98}
       accessibilityRole={multi ? 'checkbox' : 'radio'}
       accessibilityState={multi ? { checked: selected } : { selected }}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
-      onPressIn={() => Platform.OS === 'ios' && void Haptics.selectionAsync()}
-      style={({ pressed }) => [styles.capsule, selected && styles.capsuleOn, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+      style={{ marginBottom: space.sm }}
     >
-      <View style={{ flex: 1 }}>
-        {mono ? <Mono style={{ fontSize: 18 }}>{label}</Mono> : <Body style={{ fontFamily: font.medium }}>{label}</Body>}
-        {detail && <Caption tone="faint" style={{ marginTop: 2 }}>{detail}</Caption>}
-      </View>
-      <View style={[styles.check, selected && styles.checkOn]}>{selected && <Icon name="check" size={14} color={color.bg} weight={2.8} />}</View>
-    </Pressable>
+      <Glass radius={radius.pill} tint={selected ? color.accentStrong : undefined} style={styles.capsule}>
+        <View style={{ flex: 1 }}>
+          {mono ? <Mono style={{ fontSize: 18 }}>{label}</Mono> : <Body style={{ fontFamily: font.medium }}>{label}</Body>}
+          {detail && <Caption tone="dim" style={{ marginTop: 2 }}>{detail}</Caption>}
+        </View>
+        <View style={[styles.check, selected && styles.checkOn]}>{selected && <Icon name="check" size={14} color={color.onAccent} weight={2.8} />}</View>
+      </Glass>
+    </PressScale>
   );
 }
 
-/** The rounded night panel used across tabs, with an optional small label. */
+/** A glass panel, with an optional small label. */
 export function Panel({ label, children, style }: { label?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.panel, style]}>
+    <Glass radius={radius.lg} style={[{ padding: space.lg }, style]}>
       {label && <Label tone="dim" style={{ marginBottom: space.md }}>{label}</Label>}
       {children}
-    </View>
+    </Glass>
   );
 }
 
 export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.group, style]}>{children}</View>;
+  return <Glass radius={24} style={style}>{children}</Glass>;
 }
 
 export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={12} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={20} color={color.text} />
-    </Pressable>
+    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={10} scaleTo={0.9}>
+      <Glass radius={22} interactive style={styles.iconButton}>
+        <View><Icon name={icon} size={18} color={color.text} /></View>
+      </Glass>
+    </PressScale>
   );
 }
 
 export function Notice({ title, body, action, tone = 'default' }: { title: string; body: string; action?: { label: string; onPress: () => void }; tone?: 'default' | 'danger' }) {
   return (
-    <View style={[styles.notice, tone === 'danger' && { borderLeftColor: color.danger }]} accessibilityRole="summary">
-      <Heading style={tone === 'danger' ? { color: color.danger } : undefined}>{title}</Heading>
-      <Body tone="dim" style={{ marginTop: space.xs }}>{body}</Body>
-      {action && <View style={{ marginTop: space.sm, alignSelf: 'flex-start' }}><Button variant="quiet" label={action.label} onPress={action.onPress} /></View>}
-    </View>
+    <Glass radius={24} tint={tone === 'danger' ? '#7F1D1D' : undefined} style={{ padding: space.lg }}>
+      <View accessibilityRole="summary">
+        <Heading style={tone === 'danger' ? { color: color.danger } : undefined}>{title}</Heading>
+        <Body tone="dim" style={{ marginTop: space.xs }}>{body}</Body>
+        {action && <View style={{ marginTop: space.sm, alignSelf: 'flex-start' }}><Button variant="quiet" label={action.label} onPress={action.onPress} /></View>}
+      </View>
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.bg },
-  button: { minHeight: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  primary: { backgroundColor: color.amber },
-  secondary: { borderWidth: 1, borderColor: color.hairlineStrong },
+  button: { minHeight: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
+  primary: { backgroundColor: color.ink },
+  accent: { backgroundColor: color.accentStrong },
   text: { minHeight: 44, paddingHorizontal: 0 },
-  panel: { padding: space.lg, borderRadius: radius.lg, backgroundColor: color.surface },
-  group: { backgroundColor: color.surface, borderRadius: radius.lg, overflow: 'hidden' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },
-  capsule: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: 1.5, borderColor: 'transparent', marginBottom: space.sm },
-  capsuleOn: { borderColor: color.text, backgroundColor: color.raised },
+  capsule: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: color.hairlineStrong, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: color.text, borderColor: color.text },
-  iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface },
-  notice: { padding: space.lg, borderRadius: radius.md, backgroundColor: color.surface, borderLeftWidth: 3, borderLeftColor: color.amber },
+  checkOn: { backgroundColor: color.accentStrong, borderColor: color.accentStrong },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

@@ -7,7 +7,7 @@ import { formatClock, formatDate } from '../../domain/time';
 import { Notice, Row, Screen, Section, ToggleRow } from '../../design/components';
 import { confirm, inform } from '../../design/confirm';
 import { space } from '../../design/tokens';
-import { Caption, Title } from '../../design/Type';
+import { Caption, LargeTitle } from '../../design/Type';
 import { MANAGE_SUBSCRIPTIONS_URL, PRIVACY_URL, SUPPORT_EMAIL } from '../../config';
 import { describeError, nativeApi } from '../../services/native';
 import { cancelReminders } from '../../services/notifications';
@@ -42,7 +42,7 @@ export function SettingsScreen() {
   const deleteAll = async () => {
     const ok = await confirm(
       'Delete all OffSwitch data?',
-      'This removes your routine, history and app choices from this iPhone, stops Night Lock and unlocks every app. Subscriptions are not affected.',
+      'This removes your routine, history and app choices from this iPhone, stops every rescue and turns every app back on. Subscriptions are not affected.',
       'Delete everything',
       true,
     );
@@ -72,20 +72,20 @@ export function SettingsScreen() {
     lock.kind === 'unauthorized'
       ? { label: lock.canAsk ? 'Allow Screen Time' : 'Turn on Screen Time access', onPress: () => void (lock.canAsk ? night.requestAuthorization() : Linking.openSettings()) }
       : lock.kind === 'failed'
-        ? { label: 'Night Lock failed · Try again', onPress: () => void night.retrySchedule() }
+        ? { label: 'Rescue not set · Try again', onPress: () => void night.retrySchedule() }
         : null;
 
   return (
     <Screen>
-      <Title style={{ marginTop: space.lg }}>Settings</Title>
+      <LargeTitle style={{ marginTop: space.lg }}>Settings</LargeTitle>
       {storageIssue && <View style={{ marginTop: space.lg }}><Notice tone="danger" title="Storage problem" body={storageIssue} /></View>}
 
       <Section>
-        <Row label="Routine" value={`${formatClock(r.bedtime)} – ${formatClock(r.wake)}`} onPress={() => router.push('/schedule')} />
+        <Row label="Rescue window" value={`${formatClock(r.bedtime)} – ${formatClock(r.wake)}`} onPress={() => router.push('/schedule')} />
         {lockProblem ? (
-          <Row label={lockProblem.label} tone="amber" onPress={lockProblem.onPress} last />
+          <Row label={lockProblem.label} tone="accent" onPress={lockProblem.onPress} last />
         ) : (
-          <Row label="Apps to quiet" value={lock.kind === 'unavailable' ? 'iPhone only' : count ? String(count) : 'None'} onPress={lock.kind === 'unavailable' ? undefined : () => void night.chooseApps()} last />
+          <Row label="Apps a rescue turns off" value={lock.kind === 'unavailable' ? 'iPhone only' : count ? String(count) : 'None'} onPress={lock.kind === 'unavailable' ? undefined : () => void night.chooseApps()} last />
         )}
       </Section>
 

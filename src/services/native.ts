@@ -5,8 +5,8 @@ export type NativeApi = NonNullable<typeof Native>;
 
 export const UNAVAILABLE_REASON =
   Platform.OS === 'ios'
-    ? 'This build does not include the OffSwitch Screen Time module. Install a development build to use Night Lock.'
-    : 'Night Lock uses Apple Screen Time, so it runs only on iPhone.';
+    ? 'This build does not include the OffSwitch Screen Time module. Install a development build to use rescues.'
+    : 'Rescues use Apple Screen Time, so they run only on iPhone.';
 
 /** The native module, or a development-only stand-in installed for browser QA. Null means unavailable. */
 export function nativeApi(): NativeApi | null {

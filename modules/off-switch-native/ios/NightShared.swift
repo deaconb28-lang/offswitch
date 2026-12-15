@@ -203,13 +203,13 @@ enum NightError: LocalizedError {
 
   var errorDescription: String? {
     switch self {
-    case .notActive: return "Night Lock isn't on right now."
+    case .notActive: return "No rescue is on right now."
     case .noBreaksLeft: return "You've used tonight's breaks."
     case .invalidBreak: return "Breaks must be shorter than 15 minutes."
-    case .nothingSelected: return "Choose at least one app or category for Night Lock."
+    case .nothingSelected: return "Choose at least one app or category for your rescue."
     case .notAuthorized: return "Allow Screen Time access for OffSwitch first."
     case .storageUnavailable: return "OffSwitch couldn't open its shared storage. Reinstalling the app may fix this."
-    case .breakReturnNotScheduled: return "Your break started, but Night Lock couldn't schedule its return. Open OffSwitch when you're done to turn it back on."
+    case .breakReturnNotScheduled: return "Your break started, but the rescue couldn't schedule its return. Open OffSwitch when you're done to turn it back on."
     }
   }
 }

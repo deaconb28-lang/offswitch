@@ -1,52 +1,45 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeInDown, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { selectionCount } from '../../domain/nightLock';
-import { buildRoutine, canContinue, GOALS, INITIAL_DRAFT, nextStep, prevStep, SCROLL_HABITS, scrollMinutes, STEPS, stepIndex, yearlyHoursBack, type Draft, type Step } from '../../domain/onboarding';
-import { MathRing } from '../../design/MathRing';
-import { programById } from '../../domain/programs';
+import { BREAK_MINUTES, selectionCount } from '../../domain/nightLock';
+import { buildRoutine, canContinue, INITIAL_DRAFT, nextStep, prevStep, SCROLL_HABITS, scrollMinutes, STEPS, stepIndex, TRAPS, weeklyHoursBack, withTrap, yearlyHoursBack, type Draft, type Step } from '../../domain/onboarding';
 import { ROUTINE_ISSUE_TEXT, routineIssue } from '../../domain/routine';
-import { formatClock, wrapMinutes, WEEKDAY_LETTER, WEEKDAY_SHORT, WEEKDAYS } from '../../domain/time';
+import { formatClock } from '../../domain/time';
+import { Beacon } from '../../design/Beacon';
 import { Button, Choice, Notice } from '../../design/components';
+import { Glass } from '../../design/Glass';
 import { HoldButton } from '../../design/HoldButton';
-import { Icon } from '../../design/Icon';
-import { Night } from '../../design/Night';
+import { Icon, type IconName } from '../../design/Icon';
+import { Smoke } from '../../design/Smoke';
 import { TimePicker } from '../../design/TimePicker';
 import { color, font, radius, SCREEN_PADDING, space } from '../../design/tokens';
-import { Body, Caption, Title } from '../../design/Type';
+import { Body, Caption, Label, Title } from '../../design/Type';
 import { useApp } from '../../state/app';
 import { useNight } from '../../state/night';
-import { useReminders } from '../../state/reminders';
 import { Paywall } from '../subscription/Paywall';
 
-/** Generated illustrations are 688 × 1024. */
-const ART_ASPECT = 688 / 1024;
-const ART = {
-  hills: require('../../../assets/art/hills.jpg') as ImageSourcePropType,
-  bedroom: require('../../../assets/art/bedroom.jpg') as ImageSourcePropType,
-};
-const BEDTIMES = [22 * 60 + 30, 23 * 60, 23 * 60 + 30];
-const WAKES = [6 * 60 + 30, 7 * 60, 7 * 60 + 30];
+const DEMO_MS = 4000;
 
 export function OnboardingScreen() {
   const { dispatch } = useApp();
   const night = useNight();
-  const reminders = useReminders();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('welcome');
   const [draft, setDraft] = useState<Draft>(INITIAL_DRAFT);
-  const [remindersOn, setRemindersOn] = useState(false);
+  const [felt, setFelt] = useState(false);
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
-  const routine = { ...buildRoutine(draft), ...(remindersOn ? {} : { reminderMinutes: null }) };
+  const routine = buildRoutine(draft);
   const lock = night.lock;
   const chosen = night.status ? selectionCount(night.status.selection) : 0;
-  const hours = yearlyHoursBack(draft);
+  const weekly = weeklyHoursBack(draft);
+  const yearly = yearlyHoursBack(draft);
+  const rescueAt = formatClock(draft.bedtime);
 
   const finish = () => {
-    dispatch({ type: 'completeOnboarding', at: Date.now(), profile: { goals: draft.goals, scroll: draft.scroll }, routine });
+    dispatch({ type: 'completeOnboarding', at: Date.now(), profile: { goals: [], scroll: draft.scroll }, routine });
     router.replace('/');
   };
   const advance = () => {
@@ -54,56 +47,47 @@ export function OnboardingScreen() {
     if (n) setStep(n);
     else finish();
   };
-  const afterMath = useCallback(() => setStep('news'), []);
-  const firstName = draft.name.trim();
   const back = prevStep(step);
 
   const primary: { label: string; onPress: () => void; disabled?: boolean } | null = (() => {
     switch (step) {
       case 'welcome':
-        return { label: 'Get started', onPress: advance };
-      case 'paywall':
-        return null;
+        return { label: 'Set up my rescue', onPress: advance };
+      case 'reframe':
+        return { label: 'Fix this', onPress: advance };
+      case 'tax':
+        return { label: 'Show me the rescue', onPress: advance, disabled: !canContinue(step, draft) };
+      case 'demo':
+        return { label: felt ? 'That felt good' : 'Hold the switch', onPress: advance, disabled: !felt };
+      case 'screenTime':
+        if (lock.kind === 'unauthorized' && lock.canAsk) return { label: 'Allow Screen Time', onPress: () => void night.requestAuthorization() };
+        if (lock.kind === 'unauthorized') return { label: 'Open Settings', onPress: () => void Linking.openSettings() };
+        return { label: 'Continue', onPress: advance };
       case 'apps':
         if (lock.kind === 'unconfigured') return { label: 'Choose apps', onPress: () => void night.chooseApps() };
-        return { label: 'Next', onPress: advance };
-      case 'reminders':
-        return { label: 'Turn on reminders', onPress: () => void reminders.request().then((p) => (setRemindersOn(p === 'granted'), advance())) };
+        return { label: 'Continue', onPress: advance };
       case 'plan':
+      case 'paywall':
         return null;
-      case 'math':
-        return null;
-      case 'name':
-        return { label: firstName ? 'Next' : 'Skip', onPress: advance };
-      case 'news':
-        return { label: 'Tell me', onPress: advance };
-      case 'insight':
-        return { label: 'And the good news?', onPress: advance };
-      case 'goodNews':
-        return { label: 'Show me how', onPress: advance };
-      case 'screenTime':
-        if (lock.kind === 'unauthorized' && lock.canAsk) return { label: "Let's do this", onPress: () => void night.requestAuthorization() };
-        if (lock.kind === 'unauthorized') return { label: 'Open Settings', onPress: () => void Linking.openSettings() };
-        return { label: 'Next', onPress: advance };
       default:
-        return { label: 'Next', onPress: advance, disabled: !canContinue(step, draft) };
+        return { label: 'Continue', onPress: advance, disabled: !canContinue(step, draft) };
     }
   })();
 
   const secondary =
-    step === 'screenTime' && lock.kind === 'unauthorized'
-      ? { label: 'Not now', onPress: advance }
-      : step === 'apps' && lock.kind === 'unconfigured'
-        ? { label: 'Choose later', onPress: advance }
-        : step === 'reminders'
-          ? { label: 'Not now', onPress: advance }
+    step === 'demo' && !felt
+      ? { label: 'Skip', onPress: advance }
+      : step === 'screenTime' && lock.kind === 'unauthorized'
+        ? { label: 'Not now', onPress: advance }
+        : step === 'apps' && lock.kind === 'unconfigured'
+          ? { label: 'Choose later', onPress: advance }
           : null;
 
-  const progressSteps = STEPS.length - 2;
+  const progressSteps = STEPS.length - 1;
   const at = stepIndex(step);
 
   return (
-    <Night depth={Math.min(1, at / (STEPS.length - 3))}>
+    <Smoke depth={step === 'welcome' || step === 'demo' ? 1 : 0.5}>
       {step !== 'welcome' && (
         <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
           <Pressable onPress={() => back && setStep(back)} accessibilityRole="button" accessibilityLabel="Back" hitSlop={12} style={styles.back}>
@@ -118,161 +102,133 @@ export function OnboardingScreen() {
         </View>
       )}
 
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: space.xl }} showsVerticalScrollIndicator={false}>
-        <Animated.View key={step} entering={FadeIn.duration(400)} style={{ flexGrow: 1 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: space.xl, paddingTop: step === 'welcome' ? insets.top : 0 }} showsVerticalScrollIndicator={false}>
+        <Animated.View key={step} entering={FadeIn.duration(450)} style={{ flexGrow: 1 }}>
           {step === 'welcome' && (
-            <View style={{ flexGrow: 1 }}>
-              <Art source={ART.hills} height={0.64} />
-              <View style={styles.pad}>
-                <Title align="center" style={styles.hero}>Get your sleep back.</Title>
-                <Body tone="dim" align="center" style={{ marginTop: space.md }}>Your phone goes to bed. Then you do.</Body>
+            <View style={[styles.pad, { flexGrow: 1, justifyContent: 'flex-end' }]}>
+              <View style={{ alignItems: 'center', marginBottom: space.xxxl }}>
+                <Beacon size={170} />
               </View>
+              <Label tone="accent">OffSwitch · sleep rescue</Label>
+              <Title style={styles.hero}>Your sleep doesn{'’'}t need more willpower. It needs a rescue.</Title>
+              <Body tone="dim" style={{ marginTop: space.md }}>OffSwitch pulls you out of the late-night scroll and gets you to sleep.</Body>
             </View>
           )}
 
-          {step === 'name' && (
-            <Prompt title="What should we call you?">
-              <TextInput
-                value={draft.name}
-                onChangeText={(name) => set({ name: name.slice(0, 30) })}
-                placeholder="First name"
-                placeholderTextColor={color.textFaint}
-                autoCapitalize="words"
-                autoComplete="given-name"
-                returnKeyType="next"
-                onSubmitEditing={advance}
-                accessibilityLabel="First name"
-                style={styles.input}
-              />
-            </Prompt>
-          )}
-
-          {step === 'math' && (
-            <View style={[styles.pad, styles.centerFill]}>
-              <MathRing label="Let's do the math" onDone={afterMath} />
+          {step === 'reframe' && (
+            <View style={[styles.pad, { paddingTop: space.xxl }]}>
+              <Rise i={0}><Title style={styles.statement}>Screen time apps act like strict parents.</Title></Rise>
+              <Rise i={1}><IgnoreLoop /></Rise>
+              <Rise i={2}>
+                <Body tone="dim" style={{ marginTop: space.xl }}>At 1:30 AM, with nothing left in the tank, you don{'’'}t want a lecture. So you tap Ignore and keep going.</Body>
+              </Rise>
+              <Rise i={3}>
+                <Body style={{ marginTop: space.lg, fontFamily: font.semibold }}>You{'’'}re not undisciplined. You{'’'}re up against a feed built to keep you there.</Body>
+              </Rise>
             </View>
           )}
 
-          {step === 'news' && (
-            <View style={[styles.pad, styles.centerFill]}>
-              <Title align="center" style={styles.statement}>{firstName ? `${firstName}, there's` : "There's"} some hard news, and some good news.</Title>
-            </View>
-          )}
-
-          {step === 'goodNews' && (
-            <View style={{ flexGrow: 1 }}>
-              <Art source={ART.bedroom} height={0.5} />
-              <View style={styles.pad}>
-                <Title align="center" style={styles.hero}>You can have those nights back.</Title>
-                <Body tone="dim" align="center" style={{ marginTop: space.md }}>No willpower needed.</Body>
-              </View>
-            </View>
-          )}
-
-          {step === 'goals' && (
-            <Prompt title="What's keeping you up?">
-              {GOALS.map((g, i) => (
-                <Rise key={g.id} i={i}><Choice multi label={g.title} selected={draft.goals.includes(g.id)} onPress={() => set({ goals: draft.goals.includes(g.id) ? draft.goals.filter((x) => x !== g.id) : [...draft.goals, g.id] })} /></Rise>
+          {step === 'trap' && (
+            <Prompt title="When does the scroll catch you?" body="We'll come get you just before.">
+              {TRAPS.map((t, i) => (
+                <Rise key={t.id} i={i}><Choice label={t.title} detail={t.detail} selected={draft.trap === t.id} onPress={() => setDraft((d) => withTrap(d, t.id))} /></Rise>
               ))}
             </Prompt>
           )}
 
-          {step === 'scroll' && (
-            <Prompt title="How long do you scroll in bed?">
-              <ScrollDial value={draft.scroll} onChange={(scroll) => set({ scroll })} />
-            </Prompt>
-          )}
-
-          {step === 'bedtime' && (
-            <Prompt title="When should your phone go to bed?">
-              <TimeChoices values={BEDTIMES} value={draft.bedtime} label="Bedtime" onChange={(bedtime) => set({ bedtime })} />
-            </Prompt>
-          )}
-
-          {step === 'wake' && (
-            <Prompt title="And wake up?">
-              <TimeChoices values={WAKES} value={draft.wake} label="Wake up" onChange={(wake) => set({ wake })} />
+          {step === 'window' && (
+            <Prompt title="Your rescue window" body="Change it anytime.">
+              <Glass radius={24}>
+                <View style={[styles.timeRow, styles.divider]}>
+                  <View>
+                    <Body>Rescue starts</Body>
+                    <Caption tone="faint">Your chosen apps go quiet</Caption>
+                  </View>
+                  <TimePicker label="Rescue starts" value={draft.bedtime} onChange={(bedtime) => set({ bedtime })} />
+                </View>
+                <View style={styles.timeRow}>
+                  <View>
+                    <Body>Phone back</Body>
+                    <Caption tone="faint">Everything returns on its own</Caption>
+                  </View>
+                  <TimePicker label="Phone back" value={draft.wake} onChange={(wake) => set({ wake })} />
+                </View>
+              </Glass>
               {routineIssue(draft) && <Caption tone="danger" align="center" style={{ marginTop: space.md }}>{ROUTINE_ISSUE_TEXT[routineIssue(draft)!]}</Caption>}
             </Prompt>
           )}
 
-          {step === 'nights' && (
-            <Prompt title="Which nights?">
-              <View style={styles.days}>
-                {WEEKDAYS.map((d) => {
-                  const on = draft.nights.includes(d);
-                  return (
-                    <Pressable key={d} onPress={() => set({ nights: on ? draft.nights.filter((x) => x !== d) : [...draft.nights, d].sort() })} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${WEEKDAY_SHORT[d]} night`} style={[styles.day, on && styles.dayOn]}>
-                      <Body style={{ fontFamily: font.semibold, color: on ? color.bg : color.textDim }}>{WEEKDAY_LETTER[d]}</Body>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </Prompt>
-          )}
-
-          {step === 'insight' && hours !== null && (
-            <View style={[styles.pad, { paddingTop: space.xxl }]}>
-              <Title align="center" style={styles.bigNumber}>{hours} hours</Title>
-              <Body align="center" style={{ fontFamily: font.medium, fontSize: 20, lineHeight: 28 }}>a year, scrolling in bed</Body>
-              <YearOfNights lit={Math.max(1, Math.round(hours / 24))} />
-            </View>
-          )}
-
-          {step === 'screenTime' && (
-            <View style={[styles.pad, { paddingTop: space.xxxl }]}>
-              <Animated.View entering={FadeInDown.delay(150).duration(500)}>
-                <Title>{firstName ? `${firstName}, let's` : "Let's"} switch your apps off at bedtime.</Title>
-              </Animated.View>
-              <Animated.View entering={FadeInDown.delay(700).duration(500)}>
-                <Body tone="dim" style={{ marginTop: space.md }}>This needs Screen Time permission. Your app choices stay private.</Body>
-              </Animated.View>
-              {lock.kind === 'unavailable' && <View style={{ marginTop: space.xl }}><Notice title="Not available here" body={`${lock.reason} You can finish setting up and turn it on later.`} /></View>}
-              {lock.kind === 'unauthorized' && !lock.canAsk && <View style={{ marginTop: space.xl }}><Notice tone="danger" title="Screen Time access is off" body="Turn on OffSwitch in Settings › Screen Time › Apps with Screen Time Access." /></View>}
-              {lock.kind !== 'unauthorized' && lock.kind !== 'unavailable' && <Caption tone="amber" style={{ marginTop: space.lg }}>Screen Time is on</Caption>}
-            </View>
-          )}
-
-          {step === 'apps' && (
-            <Prompt title="What should go quiet?">
-              {lock.kind === 'unavailable' || lock.kind === 'unauthorized' ? (
-                <Notice title="Choose apps later" body="Once Screen Time is on, pick apps in Settings." />
-              ) : (
-                <View style={styles.count}>
-                  <Title align="center" style={{ fontSize: 56, lineHeight: 62, color: chosen ? color.amber : color.textFaint }}>{chosen}</Title>
-                  <Body tone="dim" align="center">{chosen ? 'apps and categories go quiet at bedtime' : "Apple's app picker opens next"}</Body>
-                  {chosen > 0 && <View style={{ marginTop: space.md }}><Button variant="quiet" label="Change apps" onPress={() => void night.chooseApps()} /></View>}
-                </View>
+          {step === 'tax' && (
+            <Prompt title="How long does your phone keep you up?">
+              {SCROLL_HABITS.map((h, i) => (
+                <Rise key={h.id} i={i}><Choice label={h.title} selected={draft.scroll === h.id} onPress={() => set({ scroll: h.id })} /></Rise>
+              ))}
+              {weekly !== null && yearly !== null && (
+                <Animated.View key={draft.scroll} entering={FadeInDown.duration(400)}>
+                  <Glass radius={24} tint="#7F1D1D" style={styles.receipt}>
+                    <Label tone="red">The morning tax</Label>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: space.sm }}>
+                      <Title style={styles.receiptValue}>~{weekly}</Title>
+                      <Body tone="dim" style={{ marginLeft: space.sm }}>hours a week</Body>
+                    </View>
+                    <Caption tone="dim">About {yearly} hours a year that could have been sleep.</Caption>
+                  </Glass>
+                </Animated.View>
               )}
             </Prompt>
           )}
 
-          {step === 'reminders' && (
-            <Prompt title={`A nudge at ${formatClock(wrapMinutes(draft.bedtime - routine.windDownMinutes))}?`}>
-              <View style={styles.notification} accessible accessibilityLabel="Example notification: Time to wind down">
-                <View style={styles.notificationIcon}><Icon name="moon" size={18} color={color.amber} /></View>
-                <View style={{ flex: 1 }}>
-                  <Caption tone="faint">OffSwitch · {formatClock(wrapMinutes(draft.bedtime - routine.windDownMinutes))}</Caption>
-                  <Body style={{ fontFamily: font.semibold }}>Time to wind down</Body>
-                  <Caption tone="dim">{programById(routine.sessionId).title} is ready when you are.</Caption>
-                </View>
-              </View>
+          {step === 'demo' && (
+            <View style={[styles.pad, { paddingTop: space.xl }]}>
+              <Title align="center" style={styles.statement}>Don{'’'}t just lock the phone. Slow down first.</Title>
+              <Body tone="dim" align="center" style={{ marginTop: space.md }}>
+                Going straight from a fast feed to a black screen rarely sticks. A rescue slows you down, then turns the lights out.
+              </Body>
+              <HoldDemo onDone={() => setFelt(true)} done={felt} />
+            </View>
+          )}
+
+          {step === 'screenTime' && (
+            <Prompt title={`Let OffSwitch step in at ${rescueAt}`}>
+              <PermissionCard icon="shield" title="Screen Time" body={`Turns off the apps you choose when a rescue starts. A ${BREAK_MINUTES}-minute break is always there if you truly need it.`} on={lock.kind !== 'unauthorized' && lock.kind !== 'unavailable'} />
+              <PermissionCard icon="breath" title="Haptics and sound" body="Powers the slowing pulse and the lights-out cues. No permission needed." on />
+              {lock.kind === 'unavailable' && <View style={{ marginTop: space.md }}><Notice title="Not available here" body={`${lock.reason} You can finish setting up and turn it on later.`} /></View>}
+              {lock.kind === 'unauthorized' && !lock.canAsk && <View style={{ marginTop: space.md }}><Notice tone="danger" title="Screen Time access is off" body="Turn on OffSwitch in Settings › Screen Time › Apps with Screen Time Access." /></View>}
+            </Prompt>
+          )}
+
+          {step === 'apps' && (
+            <Prompt title="What pulls you in?" body="Pick the apps a rescue should switch off.">
+              {lock.kind === 'unavailable' || lock.kind === 'unauthorized' ? (
+                <Notice title="Choose apps later" body="Once Screen Time is on, pick apps in Settings." />
+              ) : (
+                <Glass radius={28} style={styles.count}>
+                  <Title align="center" style={{ fontSize: 56, lineHeight: 62, fontFamily: font.extrabold, color: chosen ? color.accent : color.textFaint }}>{chosen}</Title>
+                  <Body tone="dim" align="center">{chosen ? 'apps and categories, off during every rescue' : "Apple's app picker opens next"}</Body>
+                  {chosen > 0 && <View style={{ marginTop: space.md }}><Button variant="quiet" label="Change apps" onPress={() => void night.chooseApps()} /></View>}
+                </Glass>
+              )}
             </Prompt>
           )}
 
           {step === 'plan' && (
-            <Prompt title="Your new night starts tonight">
-              <Plan draft={draft} />
+            <Prompt title="Your rescue plan is ready">
+              <Glass radius={28} style={{ padding: space.xl }}>
+                <PlanLine label="Rescue window" value={`${rescueAt} to ${formatClock(draft.wake)}, every night`} />
+                <PlanLine label="How it works" value="3 minutes: slow down, breathe, lights out" />
+                <PlanLine label="Anytime" value="Rescue me now, one tap in OffSwitch" last={weekly === null} />
+                {weekly !== null && <PlanLine label="What you get back" value={`Up to ${weekly} hours a week from the scroll`} accent last />}
+              </Glass>
             </Prompt>
           )}
 
-          {step === 'paywall' && <View style={styles.pad}><Paywall onDone={finish} dismissLabel="Not now" personal={{ scrollMinutes: scrollMinutes(draft), bedtime: draft.bedtime }} /></View>}
+          {step === 'paywall' && <View style={styles.pad}><Paywall onDone={finish} dismissLabel="Not now" personal={{ scrollMinutes: scrollMinutes(draft), bedtime: draft.bedtime, weeklyHours: weekly }} /></View>}
         </Animated.View>
       </ScrollView>
 
       {step === 'plan' && (
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          <HoldButton testID="hold-commit" label="Hold to commit" doneLabel="See you tonight" onDone={advance} />
+          <HoldButton testID="hold-commit" label="Hold to start tonight" doneLabel={`See you at ${rescueAt}`} onDone={advance} />
         </View>
       )}
       {(primary || secondary) && (
@@ -281,45 +237,16 @@ export function OnboardingScreen() {
           {secondary && <Button variant="subtle" label={secondary.label} onPress={secondary.onPress} />}
         </View>
       )}
-    </Night>
-  );
-}
-
-/** Full-width art, anchored to its bottom edge so the subject (hills, lamp, phone) stays in frame, fading into the night. */
-function Art({ source, height }: { source: ImageSourcePropType; height: number }) {
-  const { height: screen, width } = useWindowDimensions();
-  const h = Math.round(screen * height);
-  const drawnH = Math.max(h, width / ART_ASPECT);
-  return (
-    <View style={{ height: h, overflow: 'hidden' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Image source={source} style={{ position: 'absolute', left: 0, bottom: 0, width: Math.max(width, drawnH * ART_ASPECT), height: drawnH }} resizeMode="cover" />
-      <LinearGradient colors={['rgba(17,28,53,0)', color.bg]} locations={[0.55, 1]} style={StyleSheet.absoluteFill} />
-    </View>
-  );
-}
-
-/** A year of days; the ones lost to bedtime scrolling glow amber. */
-function YearOfNights({ lit }: { lit: number }) {
-  return (
-    <View style={styles.year} accessible accessibilityLabel={`${lit} of 365 days`}>
-      {Array.from({ length: 365 }, (_, i) => {
-        const k = i - (365 - lit);
-        return k >= 0 ? (
-          <Animated.View key={i} entering={FadeIn.delay(500 + k * 90).duration(300)} style={[styles.dot, styles.dotLit]} />
-        ) : (
-          <View key={i} style={styles.dot} />
-        );
-      })}
-    </View>
+    </Smoke>
   );
 }
 
 function Prompt({ title, body, children }: { title: string; body?: string; children: ReactNode }) {
   return (
     <View style={[styles.pad, { paddingTop: space.xxl }]}>
-      <Animated.View entering={FadeInDown.duration(450)}>
-        <Title align="center" style={{ marginBottom: space.xxl }}>{title}</Title>
-        {body && <Body tone="dim" align="center" style={{ marginTop: -space.xl, marginBottom: space.xxl }}>{body}</Body>}
+      <Animated.View entering={FadeInDown.duration(450)} style={{ marginBottom: space.xxl }}>
+        <Title style={styles.statement}>{title}</Title>
+        {body && <Body tone="dim" style={{ marginTop: space.sm }}>{body}</Body>}
       </Animated.View>
       {children}
     </View>
@@ -328,75 +255,131 @@ function Prompt({ title, body, children }: { title: string; body?: string; child
 
 /** Answers arrive one after another under the question. */
 function Rise({ i, children }: { i: number; children: ReactNode }) {
-  return <Animated.View entering={FadeInDown.delay(180 + i * 80).duration(420)}>{children}</Animated.View>;
+  return <Animated.View entering={FadeInDown.delay(160 + i * 90).duration(420)}>{children}</Animated.View>;
 }
 
-const DIAL_LABEL: Record<string, string> = { under15: '10 min', '15to30': '20 min', '30to60': '45 min', over60: '1 hr +' };
-
-/** One big number and a four-stop track: set how long you scroll, the way you'd set a timer. */
-function ScrollDial({ value, onChange }: { value: Draft['scroll']; onChange: (v: NonNullable<Draft['scroll']>) => void }) {
-  const at = SCROLL_HABITS.findIndex((h) => h.id === value);
-  const habit = at >= 0 ? SCROLL_HABITS[at] : null;
+/** "Ignore limit", tapped again and again while the night disappears. Red rises as it goes. */
+function IgnoreLoop() {
+  const taps = ['12:15 AM', '12:40 AM', '1:20 AM', '2:30 AM'];
   return (
-    <View style={{ alignItems: 'center' }}>
-      <Animated.View key={value ?? 'none'} entering={FadeIn.duration(250)}>
-        <Title align="center" style={[styles.bigNumber, !habit && { color: color.textFaint }]}>{habit ? DIAL_LABEL[habit.id] : '—'}</Title>
-      </Animated.View>
-      <Body tone="dim" align="center" style={{ minHeight: 26 }}>{habit ? habit.detail : 'Tap where you usually land'}</Body>
-      <View style={styles.dial} accessibilityRole="radiogroup">
-        <View style={styles.dialTrack} />
-        {at >= 0 && <View style={[styles.dialFill, { width: `${(at / (SCROLL_HABITS.length - 1)) * 100}%` }]} />}
-        {SCROLL_HABITS.map((h, i) => (
-          <Pressable
-            key={h.id}
-            onPress={() => onChange(h.id)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: h.id === value }}
-            accessibilityLabel={h.title}
-            hitSlop={14}
-            style={[styles.stop, { left: `${(i / (SCROLL_HABITS.length - 1)) * 100}%` }, i <= at && styles.stopOn, h.id === value && styles.stopCurrent]}
-          />
-        ))}
-      </View>
-      <View style={styles.dialLabels}>
-        <Caption tone="faint">A few minutes</Caption>
-        <Caption tone="faint">Over an hour</Caption>
+    <Glass radius={24} style={{ marginTop: space.xl, padding: space.lg, gap: space.sm }}>
+      {taps.map((t, i) => {
+        const hot = i === taps.length - 1;
+        return (
+          <Animated.View key={t} entering={FadeInDown.delay(500 + i * 420).duration(380)} style={styles.ignoreRow}>
+            <View style={[styles.ignorePill, { opacity: 0.55 + i * 0.15 }, hot && { borderColor: color.red, backgroundColor: color.redWash }]}>
+              <Caption style={{ fontFamily: font.semibold, color: hot ? color.red : color.textDim }}>Ignore limit · 15 min</Caption>
+            </View>
+            <Caption style={{ fontFamily: font.mono, color: hot ? color.red : color.textFaint }}>{t}</Caption>
+          </Animated.View>
+        );
+      })}
+    </Glass>
+  );
+}
+
+const DEMO_STEPS = [
+  { at: 0, time: '0:00', text: 'A pulse that slows down' },
+  { at: 1 / 3, time: '0:48', text: 'Breathe with the light' },
+  { at: 2 / 3, time: '2:00', text: 'Lights out, apps off until morning' },
+];
+
+/** A four-second taste of a rescue: hold the switch, feel the pulse slow, watch the screen dim. */
+function HoldDemo({ onDone, done }: { onDone: () => void; done: boolean }) {
+  const progress = useSharedValue(done ? 1 : 0);
+  const veil = useSharedValue(0);
+  const [p, setP] = useState(done ? 1 : 0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const started = useRef(0);
+  const stopPulse = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const pulse = () => {
+    const t = Math.min(1, (Date.now() - started.current) / DEMO_MS);
+    setP(t);
+    if (t >= 1) return;
+    if (Platform.OS === 'ios') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    timer.current = setTimeout(pulse, 380 + t * 520);
+  };
+  useEffect(() => stopPulse, []);
+  const finish = () => {
+    stopPulse();
+    setP(1);
+    veil.value = withTiming(0, { duration: 900 });
+    if (Platform.OS === 'ios') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onDone();
+  };
+  const press = () => {
+    if (done) return;
+    started.current = Date.now();
+    veil.value = withTiming(0.5, { duration: DEMO_MS, easing: Easing.linear });
+    progress.value = withTiming(1, { duration: DEMO_MS, easing: Easing.linear }, (ok) => {
+      if (ok) runOnJS(finish)();
+    });
+    pulse();
+  };
+  const release = () => {
+    if (done || progress.value >= 1) return;
+    stopPulse();
+    cancelAnimation(progress);
+    progress.value = withTiming(0, { duration: 500 });
+    veil.value = withTiming(0, { duration: 500 });
+    setP(0);
+  };
+  const ring = useAnimatedStyle(() => ({ transform: [{ scale: 1 + progress.value * 0.12 }], opacity: 0.35 + progress.value * 0.65 }));
+  const dim = useAnimatedStyle(() => ({ opacity: veil.value }));
+
+  return (
+    <View style={{ alignItems: 'center', marginTop: space.xxl }}>
+      <Animated.View pointerEvents="none" style={[styles.dim, dim]} />
+      <Pressable
+        testID="hold-demo"
+        onPressIn={press}
+        onPressOut={release}
+        accessibilityRole="button"
+        accessibilityLabel="Hold to feel a rescue"
+        accessibilityActions={[{ name: 'activate', label: 'Feel a rescue' }]}
+        onAccessibilityAction={finish}
+        style={styles.switch}
+      >
+        <Animated.View style={[styles.switchRing, ring]} />
+        <Beacon size={150} active={p > 0 && p < 1} />
+      </Pressable>
+      <Caption tone="dim" style={{ marginTop: space.md }}>{done ? 'That’s a rescue, in four seconds.' : 'Press and hold'}</Caption>
+      <View style={{ alignSelf: 'stretch', marginTop: space.xl, gap: space.md }}>
+        {DEMO_STEPS.map((s) => {
+          const on = p > s.at;
+          return (
+            <View key={s.time} style={styles.demoStep}>
+              <Caption style={{ width: 44, fontFamily: font.mono, color: on ? color.accent : color.textFaint }}>{s.time}</Caption>
+              <Body style={{ color: on ? color.text : color.textFaint }}>{s.text}</Body>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
 }
 
-function TimeChoices({ values, value, label, onChange }: { values: number[]; value: number; label: string; onChange: (m: number) => void }) {
+function PermissionCard({ icon, title, body, on }: { icon: IconName; title: string; body: string; on: boolean }) {
   return (
-    <>
-      {values.map((v, i) => (
-        <Rise key={v} i={i}><Choice label={formatClock(v)} selected={value === v} onPress={() => onChange(v)} /></Rise>
-      ))}
-      <View style={styles.other}>
-        <Body tone="dim">Another time</Body>
-        <TimePicker label={label} value={value} onChange={onChange} />
+    <Glass radius={24} style={styles.permission}>
+      <View style={styles.permissionIcon}><Icon name={icon} size={20} color={color.accent} /></View>
+      <View style={{ flex: 1 }}>
+        <Body style={{ fontFamily: font.semibold }}>{title}</Body>
+        <Caption tone="dim" style={{ marginTop: 2 }}>{body}</Caption>
       </View>
-    </>
+      {on && <Icon name="check" size={18} color={color.accent} weight={2.4} />}
+    </Glass>
   );
 }
 
-function Plan({ draft }: { draft: Draft }) {
-  const r = buildRoutine(draft);
-  const rows = [
-    { time: formatClock(wrapMinutes(r.bedtime - r.windDownMinutes)), label: 'Wind down' },
-    { time: formatClock(r.bedtime), label: 'Phone off' },
-    { time: formatClock(r.wake), label: 'Apps back' },
-  ];
+function PlanLine({ label, value, accent, last }: { label: string; value: string; accent?: boolean; last?: boolean }) {
   return (
-    <View style={{ gap: space.lg }}>
-      {rows.map((row, i) => (
-        <Rise key={row.label} i={i}>
-          <View style={styles.planRow} accessible accessibilityLabel={`${row.label} at ${row.time}`}>
-            <Title style={[styles.planTime, i === 1 && { color: color.amber }]}>{row.time}</Title>
-            <Body tone="dim">{row.label}</Body>
-          </View>
-        </Rise>
-      ))}
+    <View style={[{ paddingVertical: space.md }, !last && styles.divider]}>
+      <Label tone="faint">{label}</Label>
+      <Body style={{ marginTop: 4, fontFamily: font.semibold, color: accent ? color.accent : color.text }}>{value}</Body>
     </View>
   );
 }
@@ -405,32 +388,23 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: SCREEN_PADDING, paddingBottom: space.sm },
   back: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   segments: { flex: 1, flexDirection: 'row', gap: 4 },
-  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(242,239,234,0.16)' },
+  segment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.14)' },
   segmentOn: { backgroundColor: color.text },
   pad: { paddingHorizontal: SCREEN_PADDING },
-  hero: { fontSize: 38, lineHeight: 44, marginTop: space.sm, fontFamily: font.bold },
-  centerFill: { flexGrow: 1, justifyContent: 'center', minHeight: 520 },
-  statement: { fontSize: 30, lineHeight: 38, fontFamily: font.medium },
-  input: { height: 60, borderRadius: radius.pill, backgroundColor: color.surface, paddingHorizontal: space.xl, color: color.text, fontFamily: font.medium, fontSize: 18, borderWidth: 1.5, borderColor: color.hairlineStrong },
-  bigNumber: { fontSize: 64, lineHeight: 70, fontFamily: font.bold, color: color.amber, marginTop: space.sm },
-  year: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center', marginTop: space.xxl },
-  dial: { alignSelf: 'stretch', height: 36, justifyContent: 'center', marginTop: space.xxl, marginHorizontal: space.lg },
-  dialTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(242,239,234,0.14)' },
-  dialFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: color.amber },
-  stop: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: color.raised, borderWidth: 2, borderColor: color.bg },
-  stopOn: { backgroundColor: color.amber },
-  stopCurrent: { width: 32, height: 32, marginLeft: -16, borderRadius: 16, backgroundColor: color.text, borderColor: color.amber, borderWidth: 3 },
-  dialLabels: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(242,239,234,0.14)' },
-  dotLit: { backgroundColor: color.amber },
+  hero: { fontSize: 36, lineHeight: 42, marginTop: space.md, fontFamily: font.extrabold, letterSpacing: -1.2 },
+  statement: { fontSize: 30, lineHeight: 34, fontFamily: font.display, letterSpacing: -0.9 },
   footer: { paddingHorizontal: SCREEN_PADDING, paddingTop: space.md, gap: space.xs },
-  days: { flexDirection: 'row', justifyContent: 'space-between' },
-  day: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface },
-  dayOn: { backgroundColor: color.text },
-  other: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md, paddingHorizontal: space.xl },
-  count: { alignItems: 'center', paddingVertical: space.xl, borderRadius: radius.lg, backgroundColor: color.surface },
-  notification: { flexDirection: 'row', gap: space.md, alignItems: 'center', padding: space.lg, borderRadius: radius.lg, backgroundColor: 'rgba(37,55,96,0.85)' },
-  notificationIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: color.chip, alignItems: 'center', justifyContent: 'center' },
-  planRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: space.sm },
-  planTime: { fontFamily: font.bold, fontSize: 34, lineHeight: 40, fontVariant: ['tabular-nums'] },
+  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 72 },
+  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.hairline },
+  receipt: { marginTop: space.md, padding: space.xl },
+  receiptValue: { fontSize: 48, lineHeight: 54, fontFamily: font.extrabold, color: color.red, letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
+  ignoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ignorePill: { paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: color.hairlineStrong },
+  switch: { width: 190, height: 190, alignItems: 'center', justifyContent: 'center' },
+  switchRing: { position: 'absolute', width: 190, height: 190, borderRadius: 95, borderWidth: 2, borderColor: color.accent },
+  demoStep: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  dim: { position: 'absolute', top: -600, bottom: -600, left: -SCREEN_PADDING, right: -SCREEN_PADDING, backgroundColor: '#000' },
+  permission: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginBottom: space.sm },
+  permissionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: color.accentWash },
+  count: { alignItems: 'center', paddingVertical: space.xl },
 });

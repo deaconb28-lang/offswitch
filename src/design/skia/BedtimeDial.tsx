@@ -13,7 +13,7 @@ const LABELS = [
   { m: 1080, t: '6p' },
 ];
 
-/** 24-hour dial with midnight at the top; the amber arc is the Night Lock window. */
+/** 24-hour dial with midnight at the top; the blue arc is the rescue window. */
 export function BedtimeDial({ bedtime, wake, size }: { bedtime: Minutes; wake: Minutes; size: number }) {
   const c = size / 2;
   const r = size * 0.34;
@@ -27,9 +27,9 @@ export function BedtimeDial({ bedtime, wake, size }: { bedtime: Minutes; wake: M
   const wk = point(wake);
 
   return (
-    <View style={{ width: size, height: size }} accessible accessibilityLabel={`Night Lock window ${spokenDuration(len)}`}>
+    <View style={{ width: size, height: size }} accessible accessibilityLabel={`Rescue window ${spokenDuration(len)}`}>
       <Canvas style={StyleSheet.absoluteFill}>
-        <Circle cx={c} cy={c} r={r} style="stroke" strokeWidth={14} color="rgba(246,168,82,0.12)" />
+        <Circle cx={c} cy={c} r={r} style="stroke" strokeWidth={14} color="rgba(59,130,246,0.14)" />
         <Group>
           {Array.from({ length: 24 }, (_, h) => {
             const o = point(h * 60, r - 16);
@@ -37,9 +37,9 @@ export function BedtimeDial({ bedtime, wake, size }: { bedtime: Minutes; wake: M
             return <Line key={h} p1={vec(i.x, i.y)} p2={vec(o.x, o.y)} color={h % 6 === 0 ? color.hairlineStrong : color.hairline} strokeWidth={1} />;
           })}
         </Group>
-        <Path path={arc} style="stroke" strokeWidth={14} strokeCap="round" color={color.amber} />
+        <Path path={arc} style="stroke" strokeWidth={14} strokeCap="round" color={color.accent} />
         <Circle cx={bed.x} cy={bed.y} r={9} color={color.bg} />
-        <Circle cx={bed.x} cy={bed.y} r={5} color={color.amber} />
+        <Circle cx={bed.x} cy={bed.y} r={5} color={color.accent} />
         <Circle cx={wk.x} cy={wk.y} r={9} color={color.bg} />
         <Circle cx={wk.x} cy={wk.y} r={5} color={color.text} />
       </Canvas>
@@ -58,6 +58,6 @@ export function BedtimeDial({ bedtime, wake, size }: { bedtime: Minutes; wake: M
 const styles = StyleSheet.create({
   label: { position: 'absolute', width: 36, textAlign: 'center', fontSize: 11, color: color.textFaint },
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  duration: { fontSize: 34, fontWeight: '600', color: color.amber, fontVariant: ['tabular-nums'] },
+  duration: { fontSize: 34, fontWeight: '600', color: color.accent, fontVariant: ['tabular-nums'] },
   caption: { fontSize: 13, color: color.textDim, marginTop: 2 },
 });

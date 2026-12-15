@@ -37,7 +37,7 @@ export function ProgressScreen() {
   return (
     <Screen depth={0.6}>
       <View style={styles.header}>
-        <LargeTitle>Nights</LargeTitle>
+        <LargeTitle>Rescued</LargeTitle>
         {!empty && (
           <View style={styles.segment} accessibilityRole="tablist">
             {(['week', 'month'] as const).map((k) => (
@@ -51,31 +51,32 @@ export function ProgressScreen() {
 
       {empty ? (
         <View style={styles.hero}>
-          <Image source={SCENE_ART.hills} style={styles.art} resizeMode="cover" accessibilityIgnoresInvertColors />
-          <LinearGradient colors={['rgba(11,19,40,0.05)', 'rgba(11,19,40,0.92)']} locations={[0.25, 1]} style={StyleSheet.absoluteFill} />
+          <Image source={SCENE_ART.plume} style={styles.art} resizeMode="cover" accessibilityIgnoresInvertColors />
+          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.9)']} locations={[0.25, 1]} style={StyleSheet.absoluteFill} />
           <View style={styles.heroText}>
-            <Label tone="dim">Your first night</Label>
-            <Title style={{ marginTop: space.sm }}>Starts at {formatClock(r.bedtime)}</Title>
-            <Body tone="dim" style={{ marginTop: space.xs }}>Every night you keep will show up here.</Body>
+            <Label tone="accent">Your first rescue</Label>
+            <Title style={{ marginTop: space.sm }}>Tonight at {formatClock(r.bedtime)}</Title>
+            <Body tone="dim" style={{ marginTop: space.xs }}>Every night we get you out shows up here.</Body>
           </View>
         </View>
       ) : locked ? (
         <View style={{ marginTop: space.xl }}>
-          <Notice title="A month of nights is in Plus" body="Your last 7 nights are always free." action={{ label: 'See Plus', onPress: () => router.push('/paywall') }} />
+           <Notice title="A month of rescues is in Plus" body="Your last 7 nights are always free." action={{ label: 'See Plus', onPress: () => router.push('/paywall') }} />
         </View>
       ) : (
         <>
-          <View style={styles.hero} accessible accessibilityLabel={`${summary.keptNights} of ${summary.scheduledNights} nights kept. Current streak ${plural(runs.current, 'night')}.`}>
-            <Image source={SCENE_ART.bedroom} style={styles.art} resizeMode="cover" accessibilityIgnoresInvertColors />
-            <LinearGradient colors={['rgba(11,19,40,0.1)', 'rgba(11,19,40,0.94)']} locations={[0.1, 0.95]} style={StyleSheet.absoluteFill} />
+          <View style={styles.hero} accessible accessibilityLabel={`${summary.keptNights} of ${summary.scheduledNights} nights rescued. ${formatDuration(summary.shieldedMinutes)} of phone-off quiet.`}>
+            <Image source={SCENE_ART.drift} style={styles.art} resizeMode="cover" accessibilityIgnoresInvertColors />
+            <LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.9)']} locations={[0.1, 0.95]} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={['rgba(0,0,0,0)', color.blueWash]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
             <View style={styles.heroText}>
-              <Label tone="dim">{range === 'week' ? 'This week' : 'This month'}</Label>
+              <Label tone="accent">{range === 'week' ? 'This week' : 'This month'}</Label>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: space.sm }}>
                 <Title style={styles.big}>{summary.keptNights}</Title>
-                <Heading tone="dim" style={{ marginLeft: space.sm }}>of {summary.scheduledNights} nights kept</Heading>
+                <Heading tone="dim" style={{ marginLeft: space.sm }}>of {summary.scheduledNights} nights rescued</Heading>
               </View>
               <Body tone="dim" style={{ marginTop: space.xs }}>
-                {summary.averageShieldedMinutes ? `${formatDuration(summary.averageShieldedMinutes)} a night · ${plural(runs.current, 'night')} in a row` : 'No finished nights in this range yet.'}
+                {summary.shieldedMinutes ? `${formatDuration(summary.shieldedMinutes)} of phone-off quiet · ${plural(runs.current, 'night')} in a row` : 'No finished rescues in this range yet.'}
               </Body>
             </View>
           </View>
@@ -83,10 +84,10 @@ export function ProgressScreen() {
           <Panel style={{ marginTop: space.md }}>
             <NightBars days={range === 'week' ? summary.days : summary.days.slice(-14)} routine={r} />
             <View style={styles.legend}>
-              <View style={[styles.swatch, { backgroundColor: color.amber }]} />
-              <Caption tone="dim">Kept until morning</Caption>
+              <View style={[styles.swatch, { backgroundColor: color.accent }]} />
+              <Caption tone="dim">Rescued</Caption>
               <View style={[styles.swatch, { backgroundColor: color.raised, marginLeft: space.lg }]} />
-              <Caption tone="dim">Planned</Caption>
+              <Caption tone="dim">Your window</Caption>
             </View>
           </Panel>
 
@@ -122,13 +123,13 @@ export function ProgressScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.lg },
-  segment: { flexDirection: 'row', padding: 3, borderRadius: radius.pill, backgroundColor: color.surface },
+  segment: { flexDirection: 'row', padding: 3, borderRadius: radius.pill, backgroundColor: color.glassFill, borderWidth: 1, borderColor: color.glassBorder },
   segmentItem: { paddingHorizontal: space.lg, height: 34, justifyContent: 'center', borderRadius: radius.pill },
-  segmentOn: { backgroundColor: color.raised },
-  hero: { marginTop: space.xl, height: 260, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.surface, justifyContent: 'flex-end' },
+  segmentOn: { backgroundColor: 'rgba(255,255,255,0.14)' },
+  hero: { marginTop: space.xl, height: 260, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.surface, justifyContent: 'flex-end', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: color.glassBorder },
   art: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   heroText: { padding: space.xl },
-  big: { fontFamily: font.bold, fontSize: 56, lineHeight: 60, letterSpacing: -1 },
+  big: { fontFamily: font.extrabold, fontSize: 64, lineHeight: 66, letterSpacing: -2.5, color: color.accent },
   legend: { flexDirection: 'row', alignItems: 'center', marginTop: space.md, gap: space.sm },
   swatch: { width: 14, height: 6, borderRadius: 3 },
   next: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.xl, paddingHorizontal: space.xs },

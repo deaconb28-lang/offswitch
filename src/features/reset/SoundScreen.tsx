@@ -70,7 +70,7 @@ export function SoundScreen({ sound }: { sound: Soundscape }) {
     <View style={styles.screen}>
       <View style={[styles.art, { height: artH }]}>
         <Image source={SOUND_ART[sound.id]} style={styles.img} resizeMode="cover" accessibilityIgnoresInvertColors />
-        <LinearGradient colors={['rgba(11,19,40,0)', 'rgba(11,19,40,0.55)', color.bgDeep]} locations={[0.35, 0.7, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', color.bgDeep]} locations={[0.35, 0.7, 1]} style={StyleSheet.absoluteFill} />
       </View>
       <View style={[styles.top, { top: insets.top + space.sm }]}>
         <IconButton icon="close" label="Close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/reset'))} />

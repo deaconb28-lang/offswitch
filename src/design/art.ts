@@ -10,6 +10,6 @@ export const SOUND_ART: Record<SoundId, ImageSourcePropType> = {
 };
 
 export const SCENE_ART = {
-  hills: require('../../assets/art/hills.jpg') as ImageSourcePropType,
-  bedroom: require('../../assets/art/bedroom.jpg') as ImageSourcePropType,
+  plume: require('../../assets/art/smoke-plume.jpg') as ImageSourcePropType,
+  drift: require('../../assets/art/smoke-drift.jpg') as ImageSourcePropType,
 };

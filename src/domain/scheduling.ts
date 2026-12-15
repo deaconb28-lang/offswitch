@@ -129,7 +129,7 @@ export function earlyActivation(now: Date, r: Routine): EarlyActivation {
 }
 
 export const EARLY_ACTIVATION_TEXT: Record<Exclude<EarlyActivation, { ok: true }>['reason'], string> = {
-  noNights: 'Choose at least one night for Night Lock first.',
-  tooEarly: `You can start Night Lock up to ${MAX_EARLY_HOURS} hours before bedtime.`,
+  noNights: 'Choose at least one rescue night first.',
+  tooEarly: `You can start a rescue up to ${MAX_EARLY_HOURS} hours before bedtime.`,
   tooCloseToWake: 'It is almost time to wake up.',
 };

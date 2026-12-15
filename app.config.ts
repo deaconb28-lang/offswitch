@@ -2,7 +2,7 @@ import type { ExpoConfig } from 'expo/config';
 
 export const BUNDLE_ID = 'app.offswitch.ios';
 export const APP_GROUP = `group.${BUNDLE_ID}`;
-const BACKGROUND = '#07080B';
+const BACKGROUND = '#000000';
 
 const config: ExpoConfig = {
   name: 'OffSwitch',

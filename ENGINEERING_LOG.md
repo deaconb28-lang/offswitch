@@ -48,10 +48,20 @@ Copy stays honest: no heartbeat sensing (haptics are real), no app logos (Screen
 - Onboarding: prompt subtitles, eyebrow labels, the night presets and two of five time choices removed. The plan step is three times, and Screen Time is two lines.
 - Deleted the now-unused RoutineCapsule and settings labels.
 
+## Rescue repositioning and jet-black redesign
+- Positioning (`docs/POSITIONING.md`): OffSwitch is a sleep rescue app, not a blocker. User-facing "Night Lock" is now "Rescue" everywhere, including native errors and the shield ("You've been rescued.").
+- New Rescue program (Plus): three phases on the one session clock: slow (48 s, haptic pulse 90 → 60/min, not measured from the body), breathe (70 s), lights out (60 s, spoken prompts if voice is on, screen fades to black). On completion it calls `lockNow`, which the user asked for by starting the rescue. Pure helpers `rescuePhaseAt` and `pulseIntervalMs` are tested.
+- Tonight leads with "Rescue me now"; the morning shows a receipt ("Rescued at 10:57 PM, 8h 3m").
+- Onboarding follows the user's brief: hook → strict-parent reframe → trap window → rescue window → morning tax → 4-second hold demo → permissions → apps → plan → paywall. Projections come only from the user's own answers. Claims we cannot back (REM, melatonin, slowing your pulse, "10+ hours", a Lock Screen widget, trial reminders) were left out.
+- Paywall: weekly hours from the user's answer, the yearly price per night computed from the store price and rounded up, Plus benefits that match the premium flags, and a timeline with no reminder promise. StoreKit config: yearly 3-day trial, monthly $7.99.
+- Design system: jet black, white type, soft red (the trap) and blue (the rescue) washes drifting through inverted monochrome smoke photography (Higgsfield, black/white), `Glass` surfaces (iOS 26 Liquid Glass through `expo-glass-effect`, otherwise an `expo-blur` material), a floating glass tab bar, d3motion-pro spring presets, and Bricolage Grotesque, Plus Jakarta Sans and Martian Mono.
+- Installed the d3motion-pro skill (downloaded from its author's site and read in full) at `.claude/skills/d3motion-pro`.
+- Fixed on the way: on web, glass overlays painted above bare SVG icons (positioned layers), so icons inside glass are wrapped.
+
 ## Verification actually executed
 - `npm install` reproducible from `package-lock.json`; versions resolved by `expo install` against SDK 58's bundled map.
 - `tsc --noEmit` strict: clean.
-- Jest: 87 tests passing (scheduling incl. both 2026 DST transitions, session machine, Night Lock derivation, history/streaks/sleep union, onboarding, entitlement, Tonight view model, persistence/reducer, cross-language native contracts).
+- Jest: 92 tests passing (scheduling incl. both 2026 DST transitions, session machine, Night Lock derivation, history/streaks/sleep union, onboarding, entitlement, Tonight view model, persistence/reducer, cross-language native contracts).
 - `expo prebuild -p ios --no-install`: succeeds; generates the app target with Family Controls, HealthKit and App Group entitlements, plus three app-extension targets with their own Family Controls + App Group entitlements.
 - Browser QA (Chromium via Playwright, iPhone 15 Pro and SE sizes): every tab, session (prepare/inhale/exhale/body scan), soundscape, paywall, settings, routine editor, help, all Night Lock states, and a full onboarding journey by real taps including relaunch persistence. Screens in `docs/qa/`.
 

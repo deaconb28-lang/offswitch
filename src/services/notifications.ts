@@ -37,7 +37,7 @@ export async function syncReminders(routine: Routine): Promise<number> {
     triggers.map((t) =>
       Notifications.scheduleNotificationAsync({
         identifier: `${PREFIX}${t.weekday}`,
-        content: { title: 'Time to wind down', body: `Put the phone down soon. ${session.title} is ready when you are.`, sound: false },
+        content: { title: `Your rescue starts in ${routine.reminderMinutes} minutes`, body: `Unwind with ${session.title} first, or just put the phone down.`, sound: false },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: t.weekday, hour: t.hour, minute: t.minute },
       }),
     ),

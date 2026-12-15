@@ -1,6 +1,6 @@
 # OffSwitch
 
-The off button for your brain. OffSwitch quiets distracting apps at bedtime with Apple Screen Time, walks you through a short breathing or body-scan reset, and shows what your nights actually looked like.
+The sleep rescue app. Not another screen-time blocker: at your rescue time (or whenever you tap **Rescue me now**) OffSwitch walks you out of the feed in three minutes (a slowing pulse, slow breaths, lights out), then keeps your chosen apps off with Apple Screen Time until morning. See `docs/POSITIONING.md`.
 
 Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Skia · Reanimated 4 · Swift (Expo Modules API).
 
@@ -8,8 +8,8 @@ Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Skia · Reanimated 4 
 
 ```bash
 npm install
-npm run verify        # strict typecheck + 86 tests
-npm run web           # browser preview (Night Lock shows as unavailable)
+npm run verify        # strict typecheck + 92 tests
+npm run web           # browser preview (rescues show as unavailable)
 npm run prebuild      # generates ios/ with the app + 3 Screen Time extensions
 npx expo run:ios --device   # needs macOS, Xcode 16+, CocoaPods, a signed device
 ```

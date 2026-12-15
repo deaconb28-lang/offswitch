@@ -10,13 +10,18 @@ const view = (time: string, lock: NightLock, r = DEFAULT_ROUTINE) => {
 const scheduled: NightLock = { kind: 'scheduled', next: null };
 
 describe('tonightView', () => {
-  it('shows when the phone switches off and lets the switch lock now', () => {
+  it('counts down to the rescue and offers one now', () => {
     const v = view('2026-12-12T19:05:00', scheduled);
     expect(v.clock).toBe('11:00 PM');
     expect(v.line).toContain('3h 55m');
-    expect(v.lockAction).toEqual({ locked: false, action: 'lockNow', label: 'Lock apps now' });
-    expect(v.hero).toEqual({ label: 'Phone off in', value: '3h 55m', sub: 'at 11:00 PM · until 7:00 AM' });
-    expect(v.primary?.action).toBe('beginWindDown');
+    expect(v.lockAction.action).toBeNull();
+    expect(v.hero).toEqual({ label: 'Rescue in', value: '3h 55m', sub: 'at 11:00 PM · phone back at 7:00 AM' });
+    expect(v.primary?.action).toBe('rescueNow');
+    expect(v.secondary.map((s) => s.action)).toEqual(['beginWindDown']);
+  });
+
+  it('offers a rescue when still up past the rescue time', () => {
+    expect(view('2026-12-13T01:30:00', scheduled).primary?.action).toBe('rescueNow');
   });
 
   it('flips up to end tonight while locked, and offers remaining breaks', () => {
@@ -42,7 +47,7 @@ describe('tonightView', () => {
     expect(v.hero.value).toBe('4 min');
   });
 
-  it('routes the lock action to setup when Night Lock is not ready', () => {
+  it('routes to setup when the rescue cannot switch apps off yet', () => {
     expect(view('2026-12-12T19:05:00', { kind: 'unauthorized', canAsk: true }).lockAction.action).toBe('allowScreenTime');
     expect(view('2026-12-12T19:05:00', { kind: 'unconfigured' }).lockAction.action).toBe('chooseApps');
     expect(view('2026-12-12T19:05:00', { kind: 'unavailable', reason: 'web' }).lockAction.action).toBeNull();

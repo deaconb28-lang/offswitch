@@ -1,5 +1,5 @@
 import { trialTimeline, yearlySaving, type Product } from '../src/domain/entitlement';
-import { buildRoutine, canContinue, INITIAL_DRAFT, nextStep, prevStep, STEPS, yearlyHoursBack } from '../src/domain/onboarding';
+import { buildRoutine, canContinue, INITIAL_DRAFT, nextStep, prevStep, STEPS, weeklyHoursBack, withTrap, yearlyHoursBack } from '../src/domain/onboarding';
 
 describe('onboarding', () => {
   it('walks every step in order', () => {
@@ -10,29 +10,35 @@ describe('onboarding', () => {
       s = nextStep(s);
     }
     expect(seen).toEqual([...STEPS]);
-    expect(seen).toContain('insight');
+    expect(seen).toContain('demo');
     expect(prevStep('welcome')).toBeNull();
   });
 
   it('requires answers before continuing', () => {
-    expect(canContinue('goals', INITIAL_DRAFT)).toBe(false);
-    expect(canContinue('goals', { ...INITIAL_DRAFT, goals: ['wakeRested'] })).toBe(true);
-    expect(canContinue('scroll', INITIAL_DRAFT)).toBe(false);
-    expect(canContinue('nights', { ...INITIAL_DRAFT, nights: [] })).toBe(false);
-    expect(canContinue('wake', { ...INITIAL_DRAFT, wake: INITIAL_DRAFT.bedtime + 10 })).toBe(false);
+    expect(canContinue('trap', INITIAL_DRAFT)).toBe(false);
+    expect(canContinue('trap', withTrap(INITIAL_DRAFT, 'late'))).toBe(true);
+    expect(canContinue('tax', INITIAL_DRAFT)).toBe(false);
+    expect(canContinue('window', { ...INITIAL_DRAFT, nights: [] })).toBe(false);
+    expect(canContinue('window', { ...INITIAL_DRAFT, wake: INITIAL_DRAFT.bedtime + 10 })).toBe(false);
+  });
+
+  it('moves the rescue time to just before the trap window', () => {
+    expect(withTrap(INITIAL_DRAFT, 'early').bedtime).toBe(22 * 60 + 45);
+    expect(withTrap(INITIAL_DRAFT, 'nocturnal').bedtime).toBe(0);
   });
 
   it('personalizes the routine from answers', () => {
-    const r = buildRoutine({ ...INITIAL_DRAFT, scroll: 'over60', goals: ['calmerEvenings'] });
+    const r = buildRoutine({ ...INITIAL_DRAFT, scroll: 'overTwo' });
     expect(r.windDownMinutes).toBe(45);
     expect(r.reminderMinutes).toBe(45);
-    expect(r.sessionId).toBe('body-scan');
-    expect(buildRoutine({ ...INITIAL_DRAFT, scroll: 'under15', goals: ['sleepSooner'] }).sessionId).toBe('slow-exhale');
+    expect(buildRoutine({ ...INITIAL_DRAFT, scroll: 'under45' }).windDownMinutes).toBe(20);
   });
 
   it('projects hours back only from a reported habit', () => {
     expect(yearlyHoursBack(INITIAL_DRAFT)).toBeNull();
-    expect(yearlyHoursBack({ ...INITIAL_DRAFT, scroll: '30to60' })).toBe(273);
+    expect(weeklyHoursBack(INITIAL_DRAFT)).toBeNull();
+    expect(weeklyHoursBack({ ...INITIAL_DRAFT, scroll: 'oneToTwo' })).toBe(10.5);
+    expect(yearlyHoursBack({ ...INITIAL_DRAFT, scroll: 'oneToTwo' })).toBe(546);
   });
 });
 

@@ -4,7 +4,7 @@ import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Platform } from 'react-native';
 import { useFrameCallback, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { cueAt, orbLevel, orbPlan, totalSeconds, type Cue, type Program } from '../../domain/programs';
+import { cueAt, orbLevel, orbPlan, pulseIntervalMs, rescuePhaseAt, totalSeconds, type Cue, type Program } from '../../domain/programs';
 import { elapsedMs, isLive, reduceSession, type SessionEvent, type SessionState } from '../../domain/session';
 import { playChime, startLoop, type Loop } from '../../services/audio';
 import { nativeApi } from '../../services/native';
@@ -85,13 +85,31 @@ export function useSession(program: Program, prefs: Prefs, onFinish: (s: Session
       if (api) api.playBreathHaptic(cue.kind === 'in' ? 'in' : cue.kind === 'out' ? 'out' : 'hold', cue.secondsLeft);
       else void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
     }
-    if (program.guide.kind === 'scan' && cue.key.startsWith('scan')) {
+    if ((program.guide.kind === 'scan' && cue.key.startsWith('scan')) || cue.key.startsWith('drop')) {
       if (prefs.voice) Speech.speak(cue.label, { rate: 0.82, pitch: 0.95 });
       AccessibilityInfo.announceForAccessibility(cue.label);
-    } else if (program.guide.kind === 'breath') {
+    } else if (program.guide.kind !== 'scan') {
       AccessibilityInfo.announceForAccessibility(cue.label);
     }
   }, [cue, state.status, prefs.haptics, prefs.voice, program.guide.kind, reduceMotion, level]);
+
+  // Rescue, first phase: a heartbeat-like pulse that slows from 90 to 60 a minute. Haptics only; nothing is measured.
+  useEffect(() => {
+    const g = program.guide;
+    if (g.kind !== 'rescue' || state.status !== 'running' || !prefs.haptics || Platform.OS !== 'ios' || reduceMotion) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const beat = () => {
+      const s = stateRef.current;
+      if (s.status !== 'running') return;
+      const { phase, at } = rescuePhaseAt(g.phases, elapsedMs(s, Date.now(), totalMs) / 1000);
+      if (phase.id !== 'slow') return;
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), 140);
+      timer = setTimeout(beat, pulseIntervalMs(at, phase.seconds));
+    };
+    beat();
+    return () => clearTimeout(timer);
+  }, [program.guide, state.status, prefs.haptics, reduceMotion, totalMs]);
 
   // Soundscape bed follows the session state.
   const loop = useRef<Loop | null>(null);

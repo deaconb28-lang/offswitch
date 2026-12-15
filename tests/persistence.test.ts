@@ -37,7 +37,7 @@ describe('parseSaved', () => {
 describe('appReducer', () => {
   it('completes onboarding with the personalized routine', () => {
     const routine = { ...DEFAULT_SAVED.routine, bedtime: 22 * 60 };
-    const s = appReducer(DEFAULT_SAVED, { type: 'completeOnboarding', at: 5, profile: { goals: ['wakeRested'], scroll: 'under15' }, routine });
+    const s = appReducer(DEFAULT_SAVED, { type: 'completeOnboarding', at: 5, profile: { goals: ['wakeRested'], scroll: 'under45' }, routine });
     expect(s.onboarding).toEqual({ status: 'complete', at: 5 });
     expect(s.routine.bedtime).toBe(22 * 60);
   });

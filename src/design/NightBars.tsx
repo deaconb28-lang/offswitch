@@ -31,13 +31,13 @@ export function NightBars({ days, routine }: { days: DaySummary[]; routine: Rout
       {days.map((d) => {
         const date = new Date(`${d.key}T12:00:00`);
         return (
-          <View key={d.key} style={styles.row} accessible accessibilityLabel={`${WEEKDAY_SHORT[date.getDay()]} ${date.getDate()}: ${d.shieldedMinutes ? formatDuration(d.shieldedMinutes) : 'no Night Lock'}${d.kept ? ', kept' : ''}`}>
+          <View key={d.key} style={styles.row} accessible accessibilityLabel={`${WEEKDAY_SHORT[date.getDay()]} ${date.getDate()}: ${d.shieldedMinutes ? formatDuration(d.shieldedMinutes) : 'no rescue'}${d.kept ? ', rescued' : ''}`}>
             <Mono tone={d.scheduled ? 'dim' : 'faint'} style={styles.dayCol}>{WEEKDAY_SHORT[date.getDay()]} {String(date.getDate()).padStart(2, ' ')}</Mono>
             <View style={styles.track}>
               <View style={[styles.band, { left: pct(bed), width: pct(span) }]} />
               {TICKS.map((t) => <View key={t.t} style={[styles.gridline, { left: pct(t.m) }]} />)}
               {d.span && d.span.to > d.span.from && (
-                <View style={[styles.bar, { left: pct(d.span.from), width: pct(d.span.to - d.span.from), backgroundColor: d.kept ? color.amber : color.textFaint }]} />
+                <View style={[styles.bar, { left: pct(d.span.from), width: pct(d.span.to - d.span.from), backgroundColor: d.kept ? color.accent : color.textFaint }]} />
               )}
             </View>
             <Mono tone={d.shieldedMinutes ? 'default' : 'faint'} style={styles.valueCol}>{d.shieldedMinutes ? formatDuration(d.shieldedMinutes) : '—'}</Mono>

@@ -21,7 +21,7 @@ final class OffSwitchException: GenericException<String>, @unchecked Sendable {
 }
 
 private func bridged<T>(_ body: () throws -> T) throws -> T {
-  do { return try body() } catch let error as NightError { throw OffSwitchException(error.errorDescription ?? "Night Lock error") }
+  do { return try body() } catch let error as NightError { throw OffSwitchException(error.errorDescription ?? "Rescue error") }
 }
 
 public class OffSwitchNativeModule: Module {

@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionRecord } from '../../domain/history';
 import { totalSeconds, type Program } from '../../domain/programs';
 import type { SessionState } from '../../domain/session';
-import { spokenDuration } from '../../domain/time';
+import { formatClock, spokenDuration } from '../../domain/time';
 import { Button, IconButton } from '../../design/components';
-import { Night } from '../../design/Night';
+import { Smoke } from '../../design/Smoke';
 import { Lamp } from '../../design/skia/Lamp';
 import { font, space } from '../../design/tokens';
 import { Body, Heading, Mono, Title } from '../../design/Type';
@@ -45,9 +45,26 @@ export function SessionScreen({ program }: { program: Program }) {
   const canLockAfter = done && (night.lock.kind === 'scheduled' || night.lock.kind === 'off');
   const chest = saved.prefs.haptics && Platform.OS === 'ios';
   const remaining = live ? clock(session.secondsLeft) : clock(totalSeconds(program));
+  const rescue = program.guide.kind === 'rescue';
+
+  // Rescue: the last minute fades the screen toward black.
+  const veil = useSharedValue(0);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }));
+  useEffect(() => {
+    const target = rescue && state.status === 'running' && session.secondsLeft <= 60 ? ((60 - session.secondsLeft) / 60) * 0.85 : rescue && state.status === 'completing' ? 0.85 : 0;
+    veil.value = withTiming(target, { duration: 1000 });
+  }, [rescue, state.status, session.secondsLeft, veil]);
+
+  // Rescue: when it finishes, the apps go quiet until morning. The user asked for this by starting it.
+  const rescued = useRef(false);
+  useEffect(() => {
+    if (!rescue || state.status !== 'completed' || rescued.current || !canLockAfter) return;
+    rescued.current = true;
+    void night.lockNow();
+  }, [rescue, state.status, canLockAfter, night]);
 
   return (
-    <Night depth={1}>
+    <Smoke depth={1}>
     <View style={[styles.root, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.lg }]}>
       <View style={styles.top}>
         <IconButton icon="close" label={done ? 'Close' : 'End session'} onPress={() => (live || state.status === 'preparing' ? session.end() : close())} />
@@ -62,9 +79,9 @@ export function SessionScreen({ program }: { program: Program }) {
       <View style={styles.copy} accessibilityLiveRegion="polite">
         {state.status === 'preparing' && (
           <Animated.View entering={FadeIn.duration(600)} exiting={FadeOut.duration(400)} style={styles.centered}>
-            <Title align="center">Settle in</Title>
-            <Body tone="dim" align="center" style={{ marginTop: space.sm }}>
-              {chest ? 'Lie back and rest the phone on your chest.' : `${program.pattern}. Follow the light.`}
+            <Title align="center">{rescue ? 'We\u2019ve got you' : 'Settle in'}</Title>
+            <Body tone="dim" align="center" style={{ marginTop: space.sm, maxWidth: 300 }}>
+              {rescue ? 'Three minutes to slow down. Then lights out, and your apps stay off until morning.' : chest ? 'Lie back and rest the phone on your chest.' : `${program.pattern}. Follow the light.`}
             </Body>
           </Animated.View>
         )}
@@ -72,13 +89,13 @@ export function SessionScreen({ program }: { program: Program }) {
           <Animated.View key={cue.key} entering={FadeIn.duration(500)} exiting={FadeOut.duration(300)} style={styles.centered}>
             {program.guide.kind === 'scan' ? (
               <>
-                <Title align="center" style={{ maxWidth: 330, fontWeight: '600' }}>{cue.label}</Title>
+                <Title align="center" style={{ maxWidth: 330 }}>{cue.label}</Title>
                 <Mono tone="faint" align="center" style={{ marginTop: space.md }}>{cue.detail?.toLowerCase()} · {cue.secondsLeft}</Mono>
               </>
             ) : (
               <>
                 <Title align="center" style={styles.cue}>{cue.label}</Title>
-                <Mono tone="faint" align="center" style={{ marginTop: space.xs, fontSize: 18 }}>{cue.secondsLeft}</Mono>
+                <Mono tone="faint" align="center" style={{ marginTop: space.xs, fontSize: 16 }}>{cue.detail ?? (cue.key.startsWith('drop') ? '' : cue.secondsLeft)}</Mono>
               </>
             )}
           </Animated.View>
@@ -98,13 +115,17 @@ export function SessionScreen({ program }: { program: Program }) {
         )}
         {done && (
           <Animated.View entering={FadeIn.duration(900)} style={styles.centered}>
-            <Title align="center">{state.status === 'completed' ? 'That\u2019s it for today' : 'Stopped early'}</Title>
+            <Title align="center">{state.status !== 'completed' ? 'Stopped early' : rescue ? 'Rescued.' : 'That\u2019s it for tonight'}</Title>
             <Body tone="dim" align="center" style={{ marginTop: space.sm, maxWidth: 300 }}>
-              {state.status === 'completed'
-                ? canLockAfter
-                  ? 'Switch your phone off now and keep the quiet going.'
-                  : 'Put the phone down. You are done.'
-                : `You breathed for ${spokenDuration(state.elapsedMs / 60_000)}.`}
+              {state.status !== 'completed'
+                ? `You breathed for ${spokenDuration(state.elapsedMs / 60_000)}.`
+                : rescue
+                  ? rescued.current || night.lock.kind === 'active'
+                    ? `Your apps are off until ${formatClock(saved.routine.wake)}. Sleep well.`
+                    : 'Put the phone down. You\u2019re done for tonight.'
+                  : canLockAfter
+                    ? 'Start your rescue now and keep the quiet going.'
+                    : 'Put the phone down. You\u2019re done.'}
             </Body>
           </Animated.View>
         )}
@@ -119,9 +140,9 @@ export function SessionScreen({ program }: { program: Program }) {
         )}
         {done && (
           <View style={{ alignSelf: 'stretch', gap: space.xs }}>
-            {canLockAfter ? (
+            {canLockAfter && !rescue ? (
               <>
-                <Button label="Switch phone off" onPress={() => void night.lockNow().then(close)} />
+                <Button label="Rescue me now" onPress={() => void night.lockNow().then(close)} />
                 <Button variant="subtle" label="Not yet" onPress={close} />
               </>
             ) : (
@@ -130,8 +151,9 @@ export function SessionScreen({ program }: { program: Program }) {
           </View>
         )}
       </View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, veilStyle]} />
     </View>
-    </Night>
+    </Smoke>
   );
 }
 
@@ -140,7 +162,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   remaining: { width: 52, textAlign: 'right', fontFamily: font.medium, fontSize: 15, fontVariant: ['tabular-nums'] },
   center: { alignItems: 'center', justifyContent: 'center', flex: 1, minHeight: 220 },
-  cue: { fontSize: 32, lineHeight: 38, fontWeight: '600' },
+  cue: { fontSize: 34, lineHeight: 38, fontFamily: font.display, letterSpacing: -0.8 },
   copy: { minHeight: 120 },
   centered: { alignItems: 'center' },
   controls: { alignItems: 'center', minHeight: 110, justifyContent: 'flex-end' },

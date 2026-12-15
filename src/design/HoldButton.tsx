@@ -48,7 +48,7 @@ export function HoldButton({ label, doneLabel, onDone, testID }: { label: string
 }
 
 const styles = StyleSheet.create({
-  button: { height: 58, borderRadius: radius.md, backgroundColor: color.raised, overflow: 'hidden', borderWidth: 1.5, borderColor: color.amber },
-  fill: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: color.amber },
+  button: { height: 58, borderRadius: radius.pill, backgroundColor: color.surface, overflow: 'hidden', borderWidth: 1, borderColor: color.hairlineStrong },
+  fill: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: color.accentStrong },
   label: { fontFamily: font.semibold, fontSize: 18, color: color.text, textAlign: 'center', lineHeight: 55 },
 });

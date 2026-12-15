@@ -9,7 +9,7 @@ export function Lamp({ size, level, dim = 1 }: { size: number; level: SharedValu
   return (
     <Canvas style={{ width: size, height: size }}>
       <Circle cx={c} cy={c} r={r} opacity={opacity}>
-        <RadialGradient c={vec(c, c)} r={size * 0.46} colors={['#FFE2B3', '#FFC478', 'rgba(255,174,66,0.22)', 'rgba(255,174,66,0)']} positions={[0, 0.28, 0.62, 1]} />
+        <RadialGradient c={vec(c, c)} r={size * 0.46} colors={['#EFF6FF', '#60A5FA', 'rgba(37,99,235,0.28)', 'rgba(37,99,235,0)']} positions={[0, 0.28, 0.62, 1]} />
       </Circle>
     </Canvas>
   );
