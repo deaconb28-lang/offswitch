@@ -56,7 +56,7 @@ export const SCENARIOS = {
         await snap('02-name'); await next(); await pause();
         await page.getByText('I scroll when I should be sleeping').click(); await page.getByText("My mind won't switch off").click(); await pause();
         await snap('03-goals'); await next(); await pause();
-        await page.getByText('More than an hour').click(); await pause();
+        await page.getByLabel('More than an hour').click(); await pause();
         await snap('04-scroll'); await next(); await page.waitForTimeout(900);
         await snap('05-math'); await page.waitForTimeout(2200);
         await snap('06-news'); await next(); await pause();

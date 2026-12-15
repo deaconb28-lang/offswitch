@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
 import { color, font, radius, SCREEN_PADDING, space } from './tokens';
@@ -128,7 +129,8 @@ export function Choice({ label, detail, selected, onPress, multi, mono }: { labe
       accessibilityRole={multi ? 'checkbox' : 'radio'}
       accessibilityState={multi ? { checked: selected } : { selected }}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
-      style={({ pressed }) => [styles.capsule, selected && styles.capsuleOn, pressed && { opacity: 0.85 }]}
+      onPressIn={() => Platform.OS === 'ios' && void Haptics.selectionAsync()}
+      style={({ pressed }) => [styles.capsule, selected && styles.capsuleOn, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
     >
       <View style={{ flex: 1 }}>
         {mono ? <Mono style={{ fontSize: 18 }}>{label}</Mono> : <Body style={{ fontFamily: font.medium }}>{label}</Body>}

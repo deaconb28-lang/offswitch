@@ -109,7 +109,7 @@ export function OnboardingScreen() {
   const at = stepIndex(step);
 
   return (
-    <Night>
+    <Night depth={Math.min(1, at / (STEPS.length - 3))}>
       {step !== 'welcome' && (
         <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
           <Pressable onPress={() => back && setStep(back)} accessibilityRole="button" accessibilityLabel="Back" hitSlop={12} style={styles.back}>
@@ -183,17 +183,15 @@ export function OnboardingScreen() {
 
           {step === 'goals' && (
             <Prompt title="What's keeping you up?" body="Pick everything that sounds like you.">
-              {GOALS.map((g) => (
-                <Choice key={g.id} multi label={g.title} selected={draft.goals.includes(g.id)} onPress={() => set({ goals: draft.goals.includes(g.id) ? draft.goals.filter((x) => x !== g.id) : [...draft.goals, g.id] })} />
+              {GOALS.map((g, i) => (
+                <Rise key={g.id} i={i}><Choice multi label={g.title} selected={draft.goals.includes(g.id)} onPress={() => set({ goals: draft.goals.includes(g.id) ? draft.goals.filter((x) => x !== g.id) : [...draft.goals, g.id] })} /></Rise>
               ))}
             </Prompt>
           )}
 
           {step === 'scroll' && (
             <Prompt title="How long do you scroll in bed?" body="On a usual night. This stays on your phone.">
-              {SCROLL_HABITS.map((h) => (
-                <Choice key={h.id} label={h.title} selected={draft.scroll === h.id} onPress={() => set({ scroll: h.id })} />
-              ))}
+              <ScrollDial value={draft.scroll} onChange={(scroll) => set({ scroll })} />
             </Prompt>
           )}
 
@@ -223,8 +221,8 @@ export function OnboardingScreen() {
                 })}
               </View>
               <View style={{ marginTop: space.xl }}>
-                {PRESETS.map((p) => (
-                  <Choice key={p.label} label={p.label} selected={p.nights.length === draft.nights.length && p.nights.every((d) => draft.nights.includes(d))} onPress={() => set({ nights: p.nights })} />
+                {PRESETS.map((p, i) => (
+                  <Rise key={p.label} i={i + 1}><Choice label={p.label} selected={p.nights.length === draft.nights.length && p.nights.every((d) => draft.nights.includes(d))} onPress={() => set({ nights: p.nights })} /></Rise>
                 ))}
               </View>
             </Prompt>
@@ -331,9 +329,14 @@ function Art({ source, height }: { source: ImageSourcePropType; height: number }
 function YearOfNights({ lit }: { lit: number }) {
   return (
     <View style={styles.year} accessible accessibilityLabel={`${lit} of 365 days`}>
-      {Array.from({ length: 365 }, (_, i) => (
-        <View key={i} style={[styles.dot, i >= 365 - lit && styles.dotLit]} />
-      ))}
+      {Array.from({ length: 365 }, (_, i) => {
+        const k = i - (365 - lit);
+        return k >= 0 ? (
+          <Animated.View key={i} entering={FadeIn.delay(500 + k * 90).duration(300)} style={[styles.dot, styles.dotLit]} />
+        ) : (
+          <View key={i} style={styles.dot} />
+        );
+      })}
     </View>
   );
 }
@@ -341,9 +344,51 @@ function YearOfNights({ lit }: { lit: number }) {
 function Prompt({ title, body, children }: { title: string; body?: string; children: ReactNode }) {
   return (
     <View style={[styles.pad, { paddingTop: space.xxl }]}>
-      <Title align="center">{title}</Title>
-      {body && <Body tone="dim" align="center" style={{ marginTop: space.sm, marginBottom: space.xxl }}>{body}</Body>}
+      <Animated.View entering={FadeInDown.duration(450)}>
+        <Title align="center">{title}</Title>
+        {body && <Body tone="dim" align="center" style={{ marginTop: space.sm, marginBottom: space.xxl }}>{body}</Body>}
+      </Animated.View>
       {children}
+    </View>
+  );
+}
+
+/** Answers arrive one after another under the question. */
+function Rise({ i, children }: { i: number; children: ReactNode }) {
+  return <Animated.View entering={FadeInDown.delay(180 + i * 80).duration(420)}>{children}</Animated.View>;
+}
+
+const DIAL_LABEL: Record<string, string> = { under15: '10 min', '15to30': '20 min', '30to60': '45 min', over60: '1 hr +' };
+
+/** One big number and a four-stop track: set how long you scroll, the way you'd set a timer. */
+function ScrollDial({ value, onChange }: { value: Draft['scroll']; onChange: (v: NonNullable<Draft['scroll']>) => void }) {
+  const at = SCROLL_HABITS.findIndex((h) => h.id === value);
+  const habit = at >= 0 ? SCROLL_HABITS[at] : null;
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Animated.View key={value ?? 'none'} entering={FadeIn.duration(250)}>
+        <Title align="center" style={[styles.bigNumber, !habit && { color: color.textFaint }]}>{habit ? DIAL_LABEL[habit.id] : '—'}</Title>
+      </Animated.View>
+      <Body tone="dim" align="center" style={{ minHeight: 26 }}>{habit ? habit.detail : 'Tap where you usually land'}</Body>
+      <View style={styles.dial} accessibilityRole="radiogroup">
+        <View style={styles.dialTrack} />
+        {at >= 0 && <View style={[styles.dialFill, { width: `${(at / (SCROLL_HABITS.length - 1)) * 100}%` }]} />}
+        {SCROLL_HABITS.map((h, i) => (
+          <Pressable
+            key={h.id}
+            onPress={() => onChange(h.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: h.id === value }}
+            accessibilityLabel={h.title}
+            hitSlop={14}
+            style={[styles.stop, { left: `${(i / (SCROLL_HABITS.length - 1)) * 100}%` }, i <= at && styles.stopOn, h.id === value && styles.stopCurrent]}
+          />
+        ))}
+      </View>
+      <View style={styles.dialLabels}>
+        <Caption tone="faint">A few minutes</Caption>
+        <Caption tone="faint">Over an hour</Caption>
+      </View>
     </View>
   );
 }
@@ -351,8 +396,8 @@ function Prompt({ title, body, children }: { title: string; body?: string; child
 function TimeChoices({ values, value, label, onChange }: { values: number[]; value: number; label: string; onChange: (m: number) => void }) {
   return (
     <>
-      {values.map((v) => (
-        <Choice key={v} label={formatClock(v)} selected={value === v} onPress={() => onChange(v)} />
+      {values.map((v, i) => (
+        <Rise key={v} i={i}><Choice label={formatClock(v)} selected={value === v} onPress={() => onChange(v)} /></Rise>
       ))}
       <View style={styles.other}>
         <Body tone="dim">Another time</Body>
@@ -399,6 +444,13 @@ const styles = StyleSheet.create({
   input: { height: 60, borderRadius: radius.pill, backgroundColor: color.surface, paddingHorizontal: space.xl, color: color.text, fontFamily: font.medium, fontSize: 18, borderWidth: 1.5, borderColor: color.hairlineStrong },
   bigNumber: { fontSize: 64, lineHeight: 70, fontFamily: font.bold, color: color.amber, marginTop: space.sm },
   year: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center', marginTop: space.xxl },
+  dial: { alignSelf: 'stretch', height: 36, justifyContent: 'center', marginTop: space.xxl, marginHorizontal: space.lg },
+  dialTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(242,239,234,0.14)' },
+  dialFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: color.amber },
+  stop: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, backgroundColor: color.raised, borderWidth: 2, borderColor: color.bg },
+  stopOn: { backgroundColor: color.amber },
+  stopCurrent: { width: 32, height: 32, marginLeft: -16, borderRadius: 16, backgroundColor: color.text, borderColor: color.amber, borderWidth: 3 },
+  dialLabels: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(242,239,234,0.14)' },
   dotLit: { backgroundColor: color.amber },
   footer: { paddingHorizontal: SCREEN_PADDING, paddingTop: space.md, gap: space.xs },
