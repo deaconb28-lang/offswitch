@@ -39,6 +39,15 @@ Copy stays honest: no heartbeat sensing (haptics are real), no app logos (Screen
 - Help: answers in panels with an intro line. Paywall: comparison card clears the close button.
 - `expo lint` could not run in this container: its first-run ESLint setup needs a blocked host.
 
+## Strip-down pass (about 70% less on screen)
+- Tonight: one full-bleed scene, the countdown, one button and one quiet link. The three routine panels are gone (the times live in the sub-line and the Routine editor). Mornings lead with last night's phone-off time.
+- Reset: duration and name only; no subtitles, details or play icons. Sound tiles show the name only.
+- Nights: hero plus chart. The stat tiles are folded into the hero line; six milestone rows become one "Next" line.
+- Settings: about 20 rows, 7 headers and 3 footers down to 12 rows in 4 untitled groups. The reminder toggle lives only in the Routine editor; the lock status shows only when something needs fixing.
+- Paywall: headline, one personal line, three ticks, plans, button and legal. Removed the trial timeline, which promised a trial-ending reminder that the app never sent.
+- Onboarding: prompt subtitles, eyebrow labels, the night presets and two of five time choices removed. The plan step is three times, and Screen Time is two lines.
+- Deleted the now-unused RoutineCapsule and settings labels.
+
 ## Verification actually executed
 - `npm install` reproducible from `package-lock.json`; versions resolved by `expo install` against SDK 58's bundled map.
 - `tsc --noEmit` strict: clean.

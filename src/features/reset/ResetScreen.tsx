@@ -7,7 +7,7 @@ import { SOUND_ART } from '../../design/art';
 import { Screen } from '../../design/components';
 import { Icon } from '../../design/Icon';
 import { color, font, radius, SCREEN_PADDING, space } from '../../design/tokens';
-import { Body, Caption, Label, Title } from '../../design/Type';
+import { Body, Label, Title } from '../../design/Type';
 import { useApp } from '../../state/app';
 import { usePurchases } from '../../state/purchases';
 
@@ -21,10 +21,9 @@ export function ResetScreen() {
 
   return (
     <Screen>
-      <Title>Reset</Title>
-      <Body tone="dim" style={{ marginTop: space.xs }}>Wind down before your phone goes to bed.</Body>
+      <Title style={{ marginTop: space.lg }}>Reset</Title>
 
-      <Label tone="dim" style={styles.section}>Breathing</Label>
+      <Label tone="dim" style={styles.section}>Breathe</Label>
       <View style={{ gap: space.sm }}>
         {PROGRAMS.map((p) => {
           const locked = p.premium && !premium;
@@ -41,19 +40,14 @@ export function ResetScreen() {
               <View style={styles.chip}>
                 <Body style={styles.chipText}>{p.minutes} min</Body>
               </View>
-              <View style={{ flex: 1 }}>
-                <Body style={{ fontFamily: font.semibold }}>{p.title}</Body>
-                <Caption tone="dim">{tonight ? "Tonight's wind-down" : p.pattern}</Caption>
-              </View>
-              <View style={styles.trail}>
-                <Icon name={locked ? 'lock' : 'play'} size={16} color={locked ? color.textFaint : color.text} weight={2} />
-              </View>
+              <Body style={{ flex: 1, fontFamily: font.semibold }}>{p.title}</Body>
+              {locked && <Icon name="lock" size={15} color={color.textFaint} weight={2} />}
             </Pressable>
           );
         })}
       </View>
 
-      <Label tone="dim" style={styles.section}>Sounds for sleep</Label>
+      <Label tone="dim" style={styles.section}>Sleep sounds</Label>
       <View style={styles.grid}>
         {SOUNDSCAPES.map((s) => {
           const locked = s.premium && !premium;
@@ -70,7 +64,6 @@ export function ResetScreen() {
               {locked && <View style={styles.lock}><Icon name="lock" size={12} color={color.text} weight={2.2} /></View>}
               <View style={styles.tileText}>
                 <Body style={{ fontFamily: font.semibold }}>{s.title}</Body>
-                <Caption tone="dim" numberOfLines={2}>{s.detail}</Caption>
               </View>
             </Pressable>
           );
@@ -82,13 +75,12 @@ export function ResetScreen() {
 
 const styles = StyleSheet.create({
   section: { marginTop: space.xxl, marginBottom: space.md },
-  capsule: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 6, paddingRight: space.lg, borderRadius: radius.pill, backgroundColor: color.surface },
-  capsuleTonight: { borderWidth: 1.5, borderColor: color.amber },
-  chip: { minWidth: 84, height: 54, borderRadius: radius.pill, backgroundColor: color.chip, alignItems: 'center', justifyContent: 'center' },
+  capsule: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: 6, paddingRight: space.lg, borderRadius: radius.pill, backgroundColor: color.surface },
+  capsuleTonight: { backgroundColor: color.raised },
+  chip: { minWidth: 78, height: 52, borderRadius: radius.pill, backgroundColor: color.chip, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
-  trail: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   tile: { borderRadius: radius.lg, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: color.surface },
-  tileText: { padding: space.md },
+  tileText: { padding: space.lg },
   lock: { position: 'absolute', top: space.sm, right: space.sm, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(11,19,40,0.7)', alignItems: 'center', justifyContent: 'center' },
 });

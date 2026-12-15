@@ -7,12 +7,11 @@ import type { SessionRecord } from '../../domain/history';
 import { totalSeconds, type Program } from '../../domain/programs';
 import type { SessionState } from '../../domain/session';
 import { spokenDuration } from '../../domain/time';
-import { soundById } from '../../domain/sounds';
 import { Button, IconButton } from '../../design/components';
 import { Night } from '../../design/Night';
 import { Lamp } from '../../design/skia/Lamp';
 import { font, space } from '../../design/tokens';
-import { Body, Caption, Heading, Mono, Title } from '../../design/Type';
+import { Body, Heading, Mono, Title } from '../../design/Type';
 import { useApp } from '../../state/app';
 import { useNight } from '../../state/night';
 import { useSession } from './useSession';
@@ -115,13 +114,7 @@ export function SessionScreen({ program }: { program: Program }) {
         {live && (
           <View style={{ alignSelf: 'stretch', gap: space.xs }}>
             <Button variant="secondary" label={state.status === 'running' ? 'Pause' : 'Resume'} onPress={state.status === 'running' ? session.pause : session.resume} />
-            {state.status === 'paused' ? (
-              <Button variant="subtle" label="End session" onPress={session.end} />
-            ) : (
-              <Caption tone="faint" align="center" style={{ marginTop: space.sm }}>
-                {saved.prefs.soundscape ? soundById(saved.prefs.soundscape).title : 'No sound'}{chest ? ' · breath haptics on' : ''}
-              </Caption>
-            )}
+            {state.status === 'paused' && <Button variant="subtle" label="End session" onPress={session.end} />}
           </View>
         )}
         {done && (

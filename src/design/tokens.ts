@@ -22,8 +22,6 @@ export const color = {
 
 export const gradients = {
   dusk: ['rgba(110, 74, 94, 0.55)', 'rgba(17, 28, 53, 0)'] as const,
-  duskCapsule: ['#7A4E66', '#5A3E63', '#3C3463'] as const,
-  sunriseCapsule: ['#FFF4DF', '#FBD08A', '#F2A65A', '#EE7B4A'] as const,
 };
 
 export const font = {

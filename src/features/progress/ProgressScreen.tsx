@@ -5,7 +5,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { achievements, streaks, summarize } from '../../domain/history';
 import { formatClock, formatDuration } from '../../domain/time';
 import { SCENE_ART } from '../../design/art';
-import { Group, Notice, Panel, Row, Screen } from '../../design/components';
+import { Button, Notice, Panel, Screen } from '../../design/components';
 import { Icon } from '../../design/Icon';
 import { NightBars } from '../../design/NightBars';
 import { color, font, radius, space } from '../../design/tokens';
@@ -31,6 +31,7 @@ export function ProgressScreen() {
   const runs = useMemo(() => streaks(now, saved.nights, r), [now, saved.nights, r]);
   const awards = achievements(runs.best, saved.nights, saved.sessions, now.getTime());
   const earned = awards.filter((a) => a.earned).length;
+  const next = awards.find((a) => !a.earned);
   const empty = saved.nights.length === 0 && saved.sessions.length === 0;
 
   return (
@@ -55,7 +56,7 @@ export function ProgressScreen() {
           <View style={styles.heroText}>
             <Label tone="dim">Your first night</Label>
             <Title style={{ marginTop: space.sm }}>Starts at {formatClock(r.bedtime)}</Title>
-            <Body tone="dim" style={{ marginTop: space.xs }}>Each night you keep shows up here: when your phone went quiet, and when it came back.</Body>
+            <Body tone="dim" style={{ marginTop: space.xs }}>Every night you keep will show up here.</Body>
           </View>
         </View>
       ) : locked ? (
@@ -71,22 +72,15 @@ export function ProgressScreen() {
               <Label tone="dim">{range === 'week' ? 'This week' : 'This month'}</Label>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: space.sm }}>
                 <Title style={styles.big}>{summary.keptNights}</Title>
-                <Heading tone="dim" style={{ marginLeft: space.sm }}>of {plural(summary.scheduledNights, 'night')} kept</Heading>
+                <Heading tone="dim" style={{ marginLeft: space.sm }}>of {summary.scheduledNights} nights kept</Heading>
               </View>
               <Body tone="dim" style={{ marginTop: space.xs }}>
-                {summary.averageShieldedMinutes ? `Phone off ${formatDuration(summary.averageShieldedMinutes)} a night, on average.` : 'No finished nights in this range yet.'}
+                {summary.averageShieldedMinutes ? `${formatDuration(summary.averageShieldedMinutes)} a night · ${plural(runs.current, 'night')} in a row` : 'No finished nights in this range yet.'}
               </Body>
             </View>
           </View>
 
-          <View style={styles.tiles}>
-            <Tile value={plural(runs.current, 'night')} label="Current streak" />
-            <Tile value={plural(runs.best, 'night')} label="Best streak" />
-            <Tile value={formatDuration(summary.shieldedMinutes) || '0m'} label="Phone off, total" />
-            <Tile value={String(summary.sessions)} label={summary.sessions === 1 ? 'Reset finished' : 'Resets finished'} />
-          </View>
-
-          <Panel label={range === 'week' ? 'Last 7 nights' : 'Last 14 nights'} style={{ marginTop: space.xl }}>
+          <Panel style={{ marginTop: space.md }}>
             <NightBars days={range === 'week' ? summary.days : summary.days.slice(-14)} routine={r} />
             <View style={styles.legend}>
               <View style={[styles.swatch, { backgroundColor: color.amber }]} />
@@ -102,43 +96,27 @@ export function ProgressScreen() {
               <Caption tone="dim">a night, from Apple Health. OffSwitch never estimates sleep.</Caption>
             </Panel>
           ) : health.available ? (
-            <Group style={{ marginTop: space.xl }}>
-              <Row icon="heart" label="Add recorded sleep" detail="Read-only, from Apple Health" onPress={() => void health.enable()} last />
-            </Group>
+            <View style={{ marginTop: space.md, alignSelf: 'center' }}>
+              <Button variant="quiet" label="Add sleep from Apple Health" onPress={() => void health.enable()} />
+            </View>
           ) : null}
           {health.error && <View style={{ marginTop: space.md }}><Notice tone="danger" title="Apple Health" body={health.error} /></View>}
         </>
       )}
 
-      <View style={styles.sectionHead}>
-        <Label tone="dim">Milestones</Label>
-        <Caption tone="faint">{earned} of {awards.length}</Caption>
-      </View>
-      <Group>
-        {awards.map((a, i) => (
-          <Row
-            key={a.id}
-            label={a.title}
-            detail={a.detail}
-            last={i === awards.length - 1}
-            leading={
-              <View style={[styles.badge, a.earned && styles.badgeOn]}>
-                <Icon name={a.earned ? 'check' : 'moon'} size={14} color={a.earned ? color.amberInk : color.textFaint} weight={2.4} />
-              </View>
-            }
-          />
-        ))}
-      </Group>
+      {next ? (
+        <View style={styles.next} accessible accessibilityLabel={`Next milestone: ${next.title}. ${earned} of ${awards.length} earned.`}>
+          <View style={styles.badge}><Icon name="moon" size={14} color={color.textDim} weight={2.4} /></View>
+          <View style={{ flex: 1 }}>
+            <Body style={{ fontFamily: font.medium }}>Next: {next.title}</Body>
+            <Caption tone="dim">{next.detail}</Caption>
+          </View>
+          <Caption tone="faint">{earned}/{awards.length}</Caption>
+        </View>
+      ) : (
+        <Caption tone="dim" align="center" style={{ marginTop: space.xl }}>Every milestone earned.</Caption>
+      )}
     </Screen>
-  );
-}
-
-function Tile({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Heading style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>{value}</Heading>
-      <Caption tone="dim" style={{ marginTop: 2 }}>{label}</Caption>
-    </View>
   );
 }
 
@@ -151,11 +129,8 @@ const styles = StyleSheet.create({
   art: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   heroText: { padding: space.xl },
   big: { fontFamily: font.bold, fontSize: 56, lineHeight: 60, letterSpacing: -1 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
-  tile: { flexGrow: 1, flexBasis: '45%', padding: space.lg, borderRadius: radius.lg, backgroundColor: color.surface },
   legend: { flexDirection: 'row', alignItems: 'center', marginTop: space.md, gap: space.sm },
   swatch: { width: 14, height: 6, borderRadius: 3 },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: space.xxl, marginBottom: space.sm, marginHorizontal: space.lg },
-  badge: { width: 28, height: 28, borderRadius: 14, marginRight: space.md, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
-  badgeOn: { backgroundColor: color.amber },
+  next: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.xl, paddingHorizontal: space.xs },
+  badge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: color.raised },
 });

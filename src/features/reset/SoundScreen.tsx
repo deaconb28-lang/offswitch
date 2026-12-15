@@ -7,7 +7,7 @@ import { SLEEP_TIMER_MINUTES, type Soundscape } from '../../domain/sounds';
 import { SOUND_ART } from '../../design/art';
 import { Button, IconButton } from '../../design/components';
 import { color, font, radius, SCREEN_PADDING, space } from '../../design/tokens';
-import { Body, Caption, Clock, Label, Mono, Title } from '../../design/Type';
+import { Caption, Clock, Mono, Title } from '../../design/Type';
 import { describeError } from '../../services/native';
 import { startLoop, type Loop } from '../../services/audio';
 
@@ -77,13 +77,10 @@ export function SoundScreen({ sound }: { sound: Soundscape }) {
       </View>
       <View style={[styles.root, { paddingBottom: insets.bottom + space.xl }]}>
       <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: space.xxl }}>
-        <Label tone="dim">Sound for sleep</Label>
-        <Title style={{ marginTop: space.sm }}>{sound.title}</Title>
-        <Body tone="dim" style={{ marginTop: space.xs }}>{sound.detail}</Body>
-        <Clock style={{ marginTop: space.xl }} accessibilityLabel={left ? `Stops in ${Math.ceil(left / 60_000)} minutes` : 'No timer'}>
+        <Title>{sound.title}</Title>
+        <Clock style={{ marginTop: space.sm }} accessibilityLabel={left ? `Stops in ${Math.ceil(left / 60_000)} minutes` : 'No timer'}>
           {left !== null ? mmss(left) : '--:--'}
         </Clock>
-        <Caption tone="faint">{left !== null ? 'Fades out, then stops. Keeps playing with the screen locked.' : 'Plays until you stop it.'}</Caption>
 
         <View style={styles.timerRow} accessibilityRole="radiogroup" accessibilityLabel="Sleep timer">
           {[...SLEEP_TIMER_MINUTES, null].map((m) => {

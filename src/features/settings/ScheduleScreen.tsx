@@ -14,7 +14,6 @@ import { ScrollView } from 'react-native';
 import { useApp } from '../../state/app';
 import { usePurchases } from '../../state/purchases';
 import { useReminders } from '../../state/reminders';
-import { nightsLabel } from './labels';
 
 const WIND_DOWN = [15, 20, 30, 45, 60] as const;
 
@@ -65,7 +64,7 @@ export function ScheduleScreen() {
         </Section>
         {issue && <Caption tone="danger" style={{ marginTop: space.sm, marginHorizontal: space.xs }}>{ROUTINE_ISSUE_TEXT[issue]}</Caption>}
 
-        <Section title="Nights" footer={`${nightsLabel(draft.nights)}. Friday means Friday night, even if bedtime is after midnight.`}>
+        <Section title="Nights">
           <View style={styles.days}>
             {WEEKDAYS.map((d) => {
               const on = draft.nights.includes(d);
@@ -86,7 +85,7 @@ export function ScheduleScreen() {
           </View>
         </Section>
 
-        <Section title="Wind-down" footer="How long before bedtime OffSwitch invites you to start slowing down.">
+        <Section title="Wind-down">
           <View style={styles.segments} accessibilityRole="radiogroup">
             {WIND_DOWN.map((m) => {
               const on = draft.windDownMinutes === m;
@@ -99,14 +98,14 @@ export function ScheduleScreen() {
                   accessibilityLabel={`${m} minutes`}
                   style={[styles.segment, on && styles.segmentOn]}
                 >
-                  <Caption style={{ color: on ? color.text : color.textDim, fontWeight: '600' }}>{m}m</Caption>
+                  <Caption style={{ color: on ? color.text : color.textDim, fontWeight: '600' }}>{m} min</Caption>
                 </Pressable>
               );
             })}
           </View>
           <ToggleRow
             label="Remind me to wind down"
-            detail={reminders.permission === 'denied' ? 'Notifications are off for OffSwitch in iOS Settings.' : 'A quiet notification when wind-down begins.'}
+            detail={reminders.permission === 'denied' ? 'Notifications are off for OffSwitch in iOS Settings.' : undefined}
             value={draft.reminderMinutes !== null}
             onChange={(v) => void setReminder(v)}
             last
